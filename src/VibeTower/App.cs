@@ -119,7 +119,12 @@ internal sealed partial class App : Application
         var star = Ui.StarIcon(33);
         var lift = new TranslateTransform();
         star.RenderTransform = lift;
-        var badge = Ui.Frame(star, radius: 14);
+        var badge = Ui.Frame(new Border
+        {
+            Child = star, CornerRadius = new CornerRadius(15), Margin = new Thickness(4),
+            BorderBrush = GlassStyle.Rim(PanelTone.Media), BorderThickness = new Thickness(1),
+            Background = GlassStyle.Gradient(("#A4A3EC", 0), ("#3D326F", .28), ("#1B1543", .73), ("#48219E", 1))
+        }, radius: 19);
         badge.MouseEnter += (_, _) => UiMotion.To(lift, TranslateTransform.YProperty, UiMotion.Enabled ? -2 : 0);
         badge.MouseLeave += (_, _) => UiMotion.To(lift, TranslateTransform.YProperty, 0);
         badge.LostMouseCapture += (_, _) => UiMotion.To(lift, TranslateTransform.YProperty, badge.IsMouseOver && UiMotion.Enabled ? -2 : 0);
@@ -171,42 +176,49 @@ internal sealed partial class App : Application
             if (radial is { IsActive: false } && !launcher.IsMouseOver) CloseRadial(animate: true);
         });
         var surface = new Canvas { Width = 322, Height = 358 };
-        var rim = new LinearGradientBrush { StartPoint = new Point(.18, 0), EndPoint = new Point(.82, 1) };
-        rim.GradientStops.Add(new(Ui.Brush(Ui.Dark ? "#E0B4D7FF" : "#FFFFFFFF").Color, 0));
-        rim.GradientStops.Add(new(Ui.Brush(Ui.Dark ? "#778999FF" : "#A7ADB1F1").Color, .53));
-        rim.GradientStops.Add(new(Ui.Brush(Ui.Dark ? "#E39A97FF" : "#F7E3D8FF").Color, 1));
-        var ring = new Shape.Ellipse { Width = 292, Height = 292, Fill = Ui.Glass(), Stroke = rim, StrokeThickness = 1.8,
-            Effect = new DropShadowEffect { Color = Ui.Brush(Ui.Dark ? "#7198FF" : "#9983EF").Color,
-                Opacity = .48, BlurRadius = 19, ShadowDepth = 0 } };
+        var rim = Ui.Dark
+            ? GlassStyle.Gradient(("#E7F4FF", 0), ("#83A7FF", .44), ("#AD87F9", .77), ("#ECDBFF", 1))
+            : GlassStyle.Gradient(("#FFFFFF", 0), ("#F4F7FF", .46), ("#E4CBFF", .84), ("#FFFFFF", 1));
+        var disc = new RadialGradientBrush { GradientOrigin = new Point(.44, .42), RadiusX = .51, RadiusY = .51 };
+        foreach (var (color, offset) in Ui.Dark
+            ? new[] { ("#F41D2249", 0d), ("#F41A214F", .77), ("#F03C54A0", .98), ("#FFA5BFFF", 1d) }
+            : new[] { ("#F2CCCDF5", 0d), ("#F2D4D8F6", .74), ("#FCF5F7FF", .98), ("#FFFFFFFF", 1d) })
+            disc.GradientStops.Add(new(Ui.Brush(color).Color, offset));
+        var ring = new Shape.Ellipse { Width = 292, Height = 292, Fill = disc, Stroke = rim, StrokeThickness = 2,
+            Effect = GlassStyle.Glow(Ui.Dark ? "#7198FF" : "#8D76ED", .65, 20, 0) };
         Canvas.SetTop(ring, 14);
         Canvas.SetLeft(ring, 15);
         surface.Children.Add(ring);
-        var inset = new Shape.Ellipse { Width = 282, Height = 282, Stroke = Ui.Brush(Ui.Dark ? "#40B8C9FF" : "#7CFFFFFF"),
-            StrokeThickness = 1, IsHitTestVisible = false };
-        Canvas.SetTop(inset, 19);
-        Canvas.SetLeft(inset, 20);
-        surface.Children.Add(inset);
 
         var buttons = new (string Name, string Icon, int Start, int End, Action Click)[]
         {
-            ("Screenshot", "\uE722", -125, -55, () => Capture(false)), ("Record", "\uE714", -55, 20, () => Capture(true)),
-            ("Prompt", "\uE8BD", 20, 65, () => OpenCollection("Prompts")), ("Ideas", "\uEA80", 65, 112, () => OpenCollection("Ideas")),
-            ("Manage\nSkill", "\uE9D9", 112, 154, () => OpenCollection("Skills")), ("Work\nPulse", "\uE95E", 154, 235, OpenPulse)
+            ("Screenshot", "camera", -135, -45, () => Capture(false)),
+            ("Record", "video", -45, 28, () => Capture(true)),
+            ("Prompt", "prompt", 28, 62, () => OpenCollection("Prompts")),
+            ("Ideas", "ideas", 62, 101, () => OpenCollection("Ideas")),
+            ("Manage\nSkill", "skills", 101, 152, () => OpenCollection("Skills")),
+            ("Work\nPulse", "pulse", 152, 225, OpenPulse)
         };
         foreach (var button in buttons) AddWedge(surface, button.Name, button.Icon, button.Start, button.End, button.Click);
-        var center = Ui.Frame(Ui.StarIcon(45), radius: 51);
+        var centerFill = new RadialGradientBrush { GradientOrigin = new Point(.3, .2), RadiusX = .62, RadiusY = .62 };
+        foreach (var (color, offset) in Ui.Dark
+            ? new[] { ("#7772A4", 0d), ("#201B49", .62), ("#161533", .92), ("#7774C2", 1d) }
+            : new[] { ("#FFFFFF", 0d), ("#F5EBFF", .46), ("#E2DCF8", .82), ("#FFFFFF", 1d) })
+            centerFill.GradientStops.Add(new(Ui.Brush(color).Color, offset));
+        var center = Ui.Frame(Ui.StarIcon(49), radius: 51);
         center.Width = center.Height = 100;
-        center.BorderThickness = new Thickness(2);
+        center.BorderThickness = new Thickness(1.7);
         center.BorderBrush = rim;
-        center.Background = new RadialGradientBrush(Ui.Brush(Ui.Dark ? "#4C457A" : "#FFFFFFFF").Color,
-            Ui.Brush(Ui.Dark ? "#19162F" : "#E8DFFC").Color);
+        center.Background = centerFill;
+        center.Effect = GlassStyle.Glow(Ui.Dark ? "#7771D5" : "#9580D8", .55, 12, 1);
         Canvas.SetTop(center, 110);
         Canvas.SetLeft(center, 111);
         surface.Children.Add(center);
 
-        var settings = Ui.Button("⚙  Settings", () => { CloseRadial(); OpenSettings(); }, "Settings");
-        Canvas.SetTop(settings, 317);
-        Canvas.SetLeft(settings, 112);
+        var settings = GlassStyle.IconButton("settings", "Settings", () => { CloseRadial(); OpenSettings(); }, size: 27);
+        settings.Opacity = .84;
+        Canvas.SetTop(settings, 318);
+        Canvas.SetLeft(settings, 145);
         surface.Children.Add(settings);
         radial.Content = surface;
         PositionRadial(radial);
@@ -230,28 +242,30 @@ internal sealed partial class App : Application
         geometry.Freeze();
         var wedge = new Shape.Path { Data = geometry, Stroke = Ui.Brush(Ui.Dark ? "#777F86BA" : "#7F9692CD"),
             StrokeThickness = .85, Fill = Brushes.Transparent, Cursor = Cursors.Hand, Focusable = true };
+        var color = glyph switch
+        {
+            "pulse" => "#00A345", "prompt" => "#4565EC", "ideas" => "#9650FF",
+            "skills" => "#813CF0", _ => "#8649EC"
+        };
         var glow = new Shape.Path
         {
             Data = geometry, IsHitTestVisible = false, Opacity = 0,
-            Fill = new RadialGradientBrush(Ui.Brush("#B5C4A2FF").Color,
-                Ui.Brush(name.StartsWith("Work", StringComparison.Ordinal) ? "#E415846C" : "#E46F32DB").Color)
+            Stroke = Ui.Brush("#F8E5FF"), StrokeThickness = 1.2,
+            Fill = GlassStyle.Gradient(("#57E3D5FF", 0), (color, .78), ("#F2B2A9FF", 1)),
+            Effect = GlassStyle.Glow(color, .68, 13, 0)
         };
         System.Windows.Automation.AutomationProperties.SetName(wedge, name.Replace('\n', ' '));
-        var label = Ui.Label(name, 12, true);
+        var label = Ui.Label(name, 14, true);
         label.TextAlignment = TextAlignment.Center;
-        var icon = name.StartsWith("Work", StringComparison.Ordinal)
-            ? RadialIcon("M 0,11 L 6,11 9,3 12,19 16,8 19,11 25,11")
-            : name.StartsWith("Manage", StringComparison.Ordinal)
-                ? RadialIcon("M 4,20 L 4,13 M 11,20 L 11,6 M 18,20 L 18,10")
-                : Ui.Symbol(glyph, 23);
-        var display = Ui.Column(icon, label);
+        var iconHost = new ContentControl { Content = GlassStyle.Icon(glyph, 30) };
+        var display = Ui.Column(iconHost, label);
         display.Width = 92;
         display.IsHitTestVisible = false;
         var shift = new TranslateTransform();
         display.RenderTransform = shift;
-        var position = Pole((start + end) / 2, 103);
+        var position = Pole((start + end) / 2, glyph == "ideas" ? 113 : glyph == "camera" ? 112 : 104);
         Canvas.SetLeft(display, position.X - 46);
-        Canvas.SetTop(display, position.Y - (name.Contains('\n') ? 24 : 20));
+        Canvas.SetTop(display, position.Y - (name.Contains('\n') ? 27 : 23));
         surface.Children.Add(wedge);
         surface.Children.Add(glow);
         surface.Children.Add(display);
@@ -263,8 +277,7 @@ internal sealed partial class App : Application
             wedge.Stroke = wedge.IsKeyboardFocused ? Ui.Accent : Ui.Brush(Ui.Dark ? "#777F86BA" : "#7F9692CD");
             wedge.StrokeThickness = wedge.IsKeyboardFocused ? 2 : .85;
             label.Foreground = active ? Brushes.White : Ui.Ink;
-            if (icon is TextBlock glyphText) glyphText.Foreground = label.Foreground;
-            else if (icon is Shape.Path path) path.Stroke = label.Foreground;
+            iconHost.Content = GlassStyle.Icon(glyph, 30, label.Foreground);
         }
         wedge.MouseEnter += (_, _) => Highlight();
         wedge.MouseLeave += (_, _) => Highlight();
@@ -286,12 +299,6 @@ internal sealed partial class App : Application
             Choose();
         };
 
-        static FrameworkElement RadialIcon(string data) => new Shape.Path
-        {
-            Data = Geometry.Parse(data), Width = 25, Height = 24, Stretch = Stretch.Uniform,
-            Stroke = Ui.Ink, StrokeThickness = 2.5, StrokeStartLineCap = PenLineCap.Round,
-            StrokeEndLineCap = PenLineCap.Round, HorizontalAlignment = HorizontalAlignment.Center
-        };
     }
 
     private static Point Pole(int degrees, double radius)
@@ -331,8 +338,10 @@ internal sealed partial class App : Application
         shelf.Width = 119;
         shelf.Height = 45 + cards.Length * 19;
         var canvas = new Canvas { Background = Brushes.Transparent };
-        var target = Ui.Frame(Ui.Label(cards.Length > 0 ? "   Captures" : "   Drop here", 11), radius: 10);
-        target.Opacity = cards.Length > 0 ? .94 : .62;
+        var shelfIcon = GlassStyle.Icon("shelf", 13, Ui.Accent);
+        shelfIcon.Margin = new Thickness(6, 0, 5, 0);
+        var target = Ui.Frame(Ui.Row(shelfIcon, Ui.Label(cards.Length > 0 ? "Captures" : "Drop here", 11, true)), radius: 10);
+        target.Opacity = cards.Length > 0 ? .98 : .79;
         target.Width = 105;
         target.Height = 23;
         Canvas.SetTop(target, 18 + cards.Length * 19);
@@ -351,7 +360,13 @@ internal sealed partial class App : Application
         for (int i = cards.Length - 1; i >= 0; i--)
         {
             var card = cards[i];
-            var thumbnail = Thumbnail(card);
+            var picture = Thumbnail(card);
+            var thumbnail = new Grid { Children = { picture } };
+            var badge = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(6),
+                Background = Ui.Brush("#D83D2B86"), Margin = new Thickness(4),
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+                Child = GlassStyle.Icon(card.Category == "Video" ? "play" : "image", 13, Brushes.White) };
+            thumbnail.Children.Add(badge);
             var item = Ui.Frame(thumbnail, radius: 6);
             item.Width = 94;
             item.Height = 34;
@@ -359,13 +374,13 @@ internal sealed partial class App : Application
             item.Cursor = Cursors.Hand;
             item.ToolTip = card.Name;
             Canvas.SetTop(item, i * 19 + 3);
-            Canvas.SetLeft(item, 12);
+            Canvas.SetLeft(item, 10 + i * 2);
             Panel.SetZIndex(item, cards.Length - i);
             var hit = new Border { Width = 94, Height = i == cards.Length - 1 ? 34 : 19, Background = Brushes.Transparent, Cursor = Cursors.Hand,
                 ToolTip = card.Name };
             item.VerticalAlignment = VerticalAlignment.Top;
             Canvas.SetTop(hit, i * 19 + 3);
-            Canvas.SetLeft(hit, 12);
+            Canvas.SetLeft(hit, 10 + i * 2);
             var cardLift = new TranslateTransform();
             item.RenderTransform = cardLift;
             item.IsHitTestVisible = false;

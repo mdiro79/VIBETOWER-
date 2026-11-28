@@ -18,26 +18,29 @@ internal static class Ui
 {
     public static bool Dark { get; set; }
     public static Color Tint => Color.FromRgb(146, 96, 247);
-    public static SolidColorBrush Ink => Brush(Dark ? "#F3EEFF" : "#211742");
-    public static SolidColorBrush Muted => Brush(Dark ? "#CABEE8" : "#5A4D7A");
-    public static SolidColorBrush Accent => Brush(Dark ? "#AD83FF" : "#6332CC");
+    public static SolidColorBrush Ink => Brush(Dark ? "#F3EEFF" : "#191D41");
+    public static SolidColorBrush Muted => Brush(Dark ? "#CABEE8" : "#4A5276");
+    public static SolidColorBrush Accent => Brush(Dark ? "#AD83FF" : "#6234D6");
     public static SolidColorBrush Brush(string value) => new((Color)ColorConverter.ConvertFromString(value));
     public static Brush Surface => Glass();
-    public static string[] Colors => ["", "#8D5DF4", "#3C92EE", "#DF6BA8", "#46B6A2", "#F6AE60", "#7886B7"];
+    public static string[] Colors => ["", "#8043F3", "#315DF2", "#E478CD", "#3BAD91", "#F5AF68", "#34477F"];
 
     public static Brush Glass(string color = "")
     {
-        Color start = (Color)ColorConverter.ConvertFromString(Dark ? "#EB292651" : "#F7FCF9FF");
-        Color stop = (Color)ColorConverter.ConvertFromString(Dark ? "#EB15132C" : "#DBD9D6FC");
-        if (!string.IsNullOrEmpty(color))
+        Color stop = Brush(Dark ? "#F1212047" : "#F1D9DBF8").Color;
+        if (color.Length > 0)
         {
-            var accent = (Color)ColorConverter.ConvertFromString(color);
+            Color accent = Brush(color).Color;
             stop = Color.FromArgb(244, Blend(stop.R, accent.R), Blend(stop.G, accent.G), Blend(stop.B, accent.B));
         }
-        return new LinearGradientBrush(start, stop, 115);
+        var rim = new LinearGradientBrush { StartPoint = new Point(.11, 0), EndPoint = new Point(.88, 1) };
+        rim.GradientStops.Add(new(Brush(Dark ? "#F0393B70" : "#FAF9FBFF").Color, 0));
+        rim.GradientStops.Add(new(Brush(Dark ? "#ED29264F" : "#EAE8E5FC").Color, .47));
+        rim.GradientStops.Add(new(stop, 1));
+        return rim;
     }
 
-    private static byte Blend(byte a, byte b) => (byte)((a * 3 + b * 2) / 5);
+    private static byte Blend(byte a, byte b) => (byte)((a * 4 + b) / 5);
 
     public static Window Window(bool topmost = false)
     {
@@ -46,18 +49,25 @@ internal static class Ui
             WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent,
             ShowInTaskbar = false, Topmost = topmost, WindowStartupLocation = WindowStartupLocation.Manual,
             ResizeMode = ResizeMode.NoResize, UseLayoutRounding = true, SnapsToDevicePixels = true,
-            FontFamily = new FontFamily("Segoe UI"), FontSize = 13
+            FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), FontSize = 13
         };
         window.Resources[SystemColors.ControlTextBrushKey] = Ink;
+        TextOptions.SetTextFormattingMode(window, TextFormattingMode.Display);
         return window;
     }
 
-    public static Border Frame(UIElement child, string color = "", int radius = 18)
+    public static Border Frame(UIElement child, string color = "", int radius = 18, PanelTone tone = PanelTone.Library)
         => new()
         {
-            Child = child, CornerRadius = new CornerRadius(radius), BorderThickness = new Thickness(1),
-            BorderBrush = Brush(Dark ? "#BD9584DF" : "#F9FFFFFF"), Background = Glass(color),
-            Effect = new DropShadowEffect { Color = Dark ? Color.FromRgb(96, 111, 255) : Tint, Opacity = .27, BlurRadius = 12, ShadowDepth = 2 }
+            Child = child, CornerRadius = new CornerRadius(radius), BorderThickness = new Thickness(1.2),
+            BorderBrush = GlassStyle.Rim(tone), Background = GlassStyle.Surface(tone, color),
+            Effect = tone switch
+            {
+                PanelTone.Media => GlassStyle.Glow("#7264F5", .54, 19, 1),
+                PanelTone.Pulse => GlassStyle.Glow("#476E80", .27, 20, 4),
+                PanelTone.Alarm => GlassStyle.Glow("#FF536D", .55, 22, 4),
+                _ => GlassStyle.Glow(Dark ? "#605AE8" : "#7465C4", .37, 17, 3)
+            }
         };
 
     public static TextBlock Label(string value, double size = 13, bool bold = false)
@@ -65,14 +75,43 @@ internal static class Ui
             TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
 
     public static TextBox Text(string value = "", string hint = "", bool multi = false)
-        => new()
+    {
+        var input = new TextBox
         {
-            Text = value, ToolTip = hint,
-            Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(0, 3, 0, 4), Foreground = Ink,
-            Background = Brush(Dark ? "#B51B1535" : "#BFFFFFFF"), BorderBrush = Brush(Dark ? "#7460A1" : "#BFB1E7"),
+            Text = value, ToolTip = hint, Style = TextEntry,
+            Padding = new Thickness(9, 5, 9, 5), Margin = new Thickness(0, 3, 0, 4), Foreground = Ink,
+            Background = Brush(Dark ? "#B51B1535" : "#ABFFFFFF"), BorderBrush = Brush(Dark ? "#7460A1" : "#BFB1E7"),
             AcceptsReturn = multi, TextWrapping = multi ? TextWrapping.Wrap : TextWrapping.NoWrap,
+            VerticalContentAlignment = multi ? VerticalAlignment.Top : VerticalAlignment.Center,
             VerticalScrollBarVisibility = multi ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled
         };
+        if (hint.Length > 0) System.Windows.Automation.AutomationProperties.SetName(input, hint);
+        return input;
+    }
+
+    private static Style TextEntry => textEntry ??= (Style)System.Windows.Markup.XamlReader.Parse("""
+        <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="TextBox">
+          <Setter Property="BorderThickness" Value="1"/>
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="TextBox">
+                <Border x:Name="Field" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
+                  <ScrollViewer x:Name="PART_ContentHost" Margin="1"/>
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter TargetName="Field" Property="BorderBrush" Value="#8962EF"/>
+                  </Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Style>
+        """);
+
+    private static Style? textEntry;
 
     public static Grid Search(TextBox input, string placeholder)
     {
@@ -95,30 +134,36 @@ internal static class Ui
         return new Grid { Children = { input, hint, icon } };
     }
 
-    public static Button Button(string label, Action action, string? hint = null, bool primary = false)
+    public static Button Button(string label, Action action, string? hint = null, bool primary = false, PanelTone tone = PanelTone.Library, bool round = false)
     {
+        var text = Label(label, 13, primary);
+        text.Foreground = GlassStyle.Ink(tone);
         var button = new Button
         {
-            Content = Label(label, 13, primary), Padding = new Thickness(9, 4, 9, 4), MinHeight = 27,
+            Content = text, HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(9, 4, 9, 4), MinHeight = 27,
             Margin = new Thickness(2), Cursor = Cursors.Hand, FocusVisualStyle = null,
-            Foreground = Ink, Background = primary ? Brush(Dark ? "#7348C0" : "#D6C1FF") : Brush(Dark ? "#664E407B" : "#A9FFFFFF"),
-            BorderBrush = Brush(Dark ? "#846CB3" : "#BCACE6"), BorderThickness = new Thickness(1),
+            Foreground = text.Foreground, Background = tone == PanelTone.Media
+                ? Brush(primary ? "#7466AD" : "#40788BC4")
+                : primary ? GlassStyle.Gradient((Dark ? "#7552C7" : "#F1E9FF", 0), (Dark ? "#50358C" : "#CEB9FF", 1))
+                    : Brush(Dark ? "#664E407B" : "#9FFFFFFF"),
+            BorderBrush = Brush(tone == PanelTone.Media ? "#8189C7" : Dark ? "#846CB3" : "#BFB6E5"), BorderThickness = new Thickness(1),
             ToolTip = hint
         };
         var border = new FrameworkElementFactory(typeof(Border), "Chrome");
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(round ? 50 : 12));
         foreach (var (property, name) in new[]
         {
             (Border.BackgroundProperty, Control.BackgroundProperty), (Border.BorderBrushProperty, Control.BorderBrushProperty),
             (Border.BorderThicknessProperty, Control.BorderThicknessProperty), (Border.PaddingProperty, Control.PaddingProperty)
         }) border.SetValue(property, new TemplateBindingExtension(name));
         var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
-        presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-        presenter.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty, new TemplateBindingExtension(Control.HorizontalContentAlignmentProperty));
+        presenter.SetValue(FrameworkElement.VerticalAlignmentProperty, new TemplateBindingExtension(Control.VerticalContentAlignmentProperty));
         border.AppendChild(presenter);
         var template = new ControlTemplate(typeof(Button)) { VisualTree = border };
         var hovered = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        hovered.Setters.Add(new Setter(Border.BackgroundProperty, Brush(Dark ? "#8660BF" : "#DCCBFF"), "Chrome"));
+        hovered.Setters.Add(new Setter(Border.BorderBrushProperty, tone == PanelTone.Media ? Brushes.White : Accent, "Chrome"));
         template.Triggers.Add(hovered);
         var focused = new Trigger { Property = UIElement.IsKeyboardFocusedProperty, Value = true };
         focused.Setters.Add(new Setter(Border.BorderBrushProperty, Accent, "Chrome"));
@@ -188,7 +233,7 @@ internal static class Ui
 
     public static System.Windows.Shapes.Path StarIcon(double size)
         => new() { Data = Star, Stretch = Stretch.Uniform, Width = size, Height = size,
-            Fill = new LinearGradientBrush(Brush("#C9A2FF").Color, Brush("#5714C0").Color, 52),
+            Fill = GlassStyle.Gradient(("#FFF1FF", 0), ("#DA82FF", .26), ("#8739F8", .51), ("#5726E0", .71), ("#280C86", 1)),
             Effect = new DropShadowEffect { Color = Tint, BlurRadius = 11, ShadowDepth = 0, Opacity = .65 } };
 
     public static string Bytes(long size) => size >= 1024L * 1024 * 1024
@@ -313,7 +358,8 @@ internal sealed class PanelWindow
     public DockPanel Contents => contents;
 
     public PanelWindow(string title, double width, double height, Action? clone = null, bool resize = true,
-        string color = "", bool topmost = false)
+        string color = "", bool topmost = false, string? icon = null, PanelTone tone = PanelTone.Library,
+        Action? headerAction = null, string? headerLabel = null, Brush? headline = null, bool showCaption = true)
     {
         Window = Ui.Window(topmost);
         Window.Title = title;
@@ -321,17 +367,44 @@ internal sealed class PanelWindow
         Window.Height = height;
         Window.MinWidth = Math.Min(330, width);
         Window.MinHeight = Math.Min(260, height);
-        var header = new DockPanel { Margin = new Thickness(10, 6, 8, 3), Background = Brushes.Transparent, LastChildFill = true };
+        var header = new DockPanel { Margin = new Thickness(10, 4, 8, 4), LastChildFill = true, MinHeight = 33 };
         var buttons = Ui.Row();
-        if (clone is not null) buttons.Children.Add(Ui.Button("+", clone, $"Open another {title} window"));
-        buttons.Children.Add(Ui.Button("×", Window.Close, $"Close {title}"));
+        if (headerAction is not null && headerLabel is not null)
+        {
+            var command = Ui.Button(headerLabel, headerAction, primary: true, tone: tone);
+            if (tone == PanelTone.Pulse)
+            {
+                command.Background = Ui.Brush(Ui.Dark ? "#244F46" : "#DFF6EB");
+                command.BorderBrush = Ui.Brush(Ui.Dark ? "#4F8B73" : "#BCE5D6");
+                if (command.Content is TextBlock text) text.Foreground = Ui.Brush(Ui.Dark ? "#B1FFCD" : "#087E38");
+            }
+            buttons.Children.Add(command);
+        }
+        if (clone is not null) buttons.Children.Add(GlassStyle.IconButton("plus", $"Open another {title} window", clone, tone, 26));
+        var close = GlassStyle.IconButton("close", $"Close {title}", Window.Close, headline is null ? tone : PanelTone.Media, 26);
+        if (tone == PanelTone.Media && headline is null) { close.Background = Brushes.Transparent; close.BorderThickness = new Thickness(0); }
+        buttons.Children.Add(close);
         DockPanel.SetDock(buttons, Dock.Right);
         header.Children.Add(buttons);
         var caption = Ui.Label(title, 15, true);
-        header.Children.Add(caption);
-        caption.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) Window.DragMove(); };
-        DockPanel.SetDock(header, Dock.Top);
-        contents.Children.Add(header);
+        caption.Foreground = headline is null ? GlassStyle.Ink(tone) : Brushes.White;
+        var captionRow = Ui.Row();
+        captionRow.Background = Brushes.Transparent;
+        if (icon is not null)
+        {
+            var iconColor = headline is not null ? Brushes.White : tone == PanelTone.Pulse ? Ui.Brush("#12B944")
+                : icon == "ideas" ? Ui.Accent : tone == PanelTone.Alarm ? Ui.Brush("#EF3055") : caption.Foreground;
+            var badge = new Border { Width = 28, Height = 28, Margin = new Thickness(0, 0, 5, 0),
+                CornerRadius = new CornerRadius(10), Child = GlassStyle.Icon(icon, 19, iconColor) };
+            captionRow.Children.Add(badge);
+        }
+        if (showCaption) captionRow.Children.Add(caption);
+        header.Children.Add(captionRow);
+        captionRow.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) Window.DragMove(); };
+        var titleBar = new Border { Child = header, CornerRadius = new CornerRadius(19, 19, 5, 5),
+            Background = headline ?? GlassStyle.Heading(tone) };
+        DockPanel.SetDock(titleBar, Dock.Top);
+        contents.Children.Add(titleBar);
 
         var body = new Grid();
         body.Children.Add(contents);
@@ -348,7 +421,7 @@ internal sealed class PanelWindow
             body.Children.Add(grip);
         }
 
-        frame = Ui.Frame(body, color);
+        frame = Ui.Frame(body, color, 20, tone);
         frame.Margin = new Thickness(9);
         Window.Content = frame;
         Window.ContentRendered += (_, _) => UiMotion.Enter(frame);

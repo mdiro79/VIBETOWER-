@@ -10,19 +10,23 @@ internal sealed class QualityPicker : StackPanel
 {
     private readonly List<(Button Button, Ellipse Dot)> levels = [];
     private int value;
+    private readonly bool media;
     public int Value => value;
     public event EventHandler? ValueChanged;
 
-    public QualityPicker(int initial)
+    public QualityPicker(int initial, bool media = false)
     {
+        this.media = media;
         Orientation = Orientation.Horizontal;
         Margin = new Thickness(4, 0, 4, 0);
         VerticalAlignment = VerticalAlignment.Center;
         for (int index = 1; index <= 5; index++)
         {
             int level = index;
-            var dot = new Ellipse { Width = 8, Height = 8 };
-            var button = Ui.Button("", () => Select(level), $"Quality {level} of 5");
+            var dot = new Ellipse { Width = 9, Height = 9 };
+            var button = Ui.Button("", () => Select(level), $"Quality {level} of 5", tone: media ? PanelTone.Media : PanelTone.Library);
+            button.Background = Brushes.Transparent;
+            button.MinHeight = 18;
             button.Content = dot;
             button.Width = 18;
             button.Padding = new Thickness(0);
@@ -48,8 +52,8 @@ internal sealed class QualityPicker : StackPanel
         for (int i = 0; i < levels.Count; i++)
         {
             var (button, dot) = levels[i];
-            dot.Fill = i < value ? Ui.Brush(Ui.Dark ? "#C3A4FF" : "#6332CC") : Ui.Brush(Ui.Dark ? "#615980" : "#B1A5D0");
-            button.BorderBrush = i + 1 == value ? Ui.Accent : Brushes.Transparent;
+            dot.Fill = i < value ? Ui.Brush(media ? "#AA73FF" : Ui.Dark ? "#C3A4FF" : "#7044E4") : Ui.Brush(media ? "#6B6795" : Ui.Dark ? "#615980" : "#B1A5D0");
+            button.BorderBrush = i + 1 == value ? (media ? Ui.Brush("#C2A7FE") : Ui.Accent) : Brushes.Transparent;
             System.Windows.Automation.AutomationProperties.SetItemStatus(button, i + 1 == value ? "Selected" : "");
             if (i + 1 == value && UiMotion.Enabled) UiMotion.Flash(dot, milliseconds: 145);
         }
@@ -59,10 +63,11 @@ internal sealed class QualityPicker : StackPanel
 
 internal sealed class RegionOutline : FrameworkElement
 {
-    private static readonly Brush Tint = Ui.Brush("#259264FF");
+    private static readonly Brush Tint = Ui.Brush("#269F81FF");
+    private static readonly Pen CornerEdge = MakePen("#A47DFF", 1.5);
     private static readonly Brush Corner = Ui.Brush("#FFF1DAFF");
-    private static readonly Pen Halo = MakePen("#519461F9", 7);
-    private static readonly Pen Edge = MakePen("#EADDC6FF", 1.7, dash: true);
+    private static readonly Pen Halo = MakePen("#449461F9", 8);
+    private static readonly Pen Edge = MakePen("#FBF0FFFF", 1.8, dash: true);
     private Rect region;
 
     public void Update(Rect bounds)
@@ -76,10 +81,10 @@ internal sealed class RegionOutline : FrameworkElement
         if (region.Width < 1 || region.Height < 1) return;
         drawing.DrawRectangle(Tint, Halo, region);
         drawing.DrawRectangle(null, Edge, region);
-        drawing.DrawEllipse(Corner, null, region.TopLeft, 3, 3);
-        drawing.DrawEllipse(Corner, null, region.TopRight, 3, 3);
-        drawing.DrawEllipse(Corner, null, region.BottomLeft, 3, 3);
-        drawing.DrawEllipse(Corner, null, region.BottomRight, 3, 3);
+        drawing.DrawEllipse(Corner, CornerEdge, region.TopLeft, 5, 5);
+        drawing.DrawEllipse(Corner, CornerEdge, region.TopRight, 5, 5);
+        drawing.DrawEllipse(Corner, CornerEdge, region.BottomLeft, 5, 5);
+        drawing.DrawEllipse(Corner, CornerEdge, region.BottomRight, 5, 5);
     }
 
     private static Pen MakePen(string color, double width, bool dash = false)

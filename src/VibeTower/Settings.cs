@@ -144,6 +144,7 @@ internal sealed partial class App
             try
             {
                 pulseWindow?.Close();
+                foreach (var view in timerWindows.Values.ToArray()) view.Window.Close();
                 foreach (Window alarm in alarms.Values.ToArray()) alarm.Close();
                 notified.Clear();
                 var currentCollections = collections.Select(x => (x.Section, x.Slot)).ToArray();

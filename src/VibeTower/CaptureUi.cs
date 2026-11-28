@@ -22,7 +22,8 @@ internal sealed partial class App
         foreach (Window window in hidden) window.Hide();
         try
         {
-            var region = await new Selection().Pick(video);
+            var selection = new Selection();
+            var region = await selection.Pick(video);
             if (region is null) return;
             await Task.Delay(70);
             if (video)
@@ -32,6 +33,9 @@ internal sealed partial class App
             else
             {
                 var card = await encoder.Screenshot(region.Value);
+                card.OutputFormat = selection.Format;
+                card.OutputQuality = selection.Quality;
+                library.Save("Captures");
                 OpenPreview(card, region.Value);
             }
         }
@@ -63,19 +67,23 @@ internal sealed partial class App
         var controls = Ui.Window(topmost: true);
         controls.Title = "Recording controls";
         controls.SizeToContent = SizeToContent.WidthAndHeight;
-        var status = Ui.Label("●  Recording", 13, true);
-        status.Foreground = Ui.Brush(Ui.Dark ? "#FF92AB" : "#8C2151");
-        var elapsed = Ui.Label("00:00", 16, true);
-        var info = Ui.Label(current.AudioWarning ?? $"Capture quality  {current.Level}/5", 11);
-        var format = Ui.Choices(Encoder.VideoFormats, "MP4");
-        var quality = new QualityPicker(current.Level);
+        var lamp = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = Ui.Brush("#FF4E71"),
+            Margin = new Thickness(2, 0, 7, 0) };
+        var status = GlassStyle.MediaLabel("Recording…", 13, true);
+        var elapsed = GlassStyle.MediaLabel("00:00:00", 16, true);
+        elapsed.Margin = new Thickness(13, 0, 12, 0);
+        var info = GlassStyle.MediaLabel(current.AudioWarning ?? "", 11);
+        info.Visibility = info.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        var format = GlassStyle.MediaChoices(Encoder.VideoFormats, "MP4");
+        var quality = new QualityPicker(current.Level, media: true);
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(340) };
         bool checkingQuota = false;
         long lastQuota = -5;
         bool transitioning = false;
         bool finishing = false;
-        var pause = Ui.Button("Pause", () => { }, "Pause or resume");
-        var stop = Ui.Button("■  Stop", () => { }, "Stop recording", true);
+        var pause = GlassStyle.IconButton("pause", "Pause or resume", () => { }, PanelTone.Media, 34);
+        var stop = GlassStyle.IconButton("stop", "Stop recording", () => { }, PanelTone.Media, 34);
+        var close = GlassStyle.IconButton("close", "Finish recording", controls.Close, PanelTone.Media, 30);
         pause.Click += async (_, _) =>
         {
             if (transitioning) return;
@@ -85,9 +93,9 @@ internal sealed partial class App
             {
                 if (current.Running) await current.Pause();
                 else await current.Resume();
-                status.Text = current.Running ? "●  Recording" : "Ⅱ  Paused";
-                pause.Content = Ui.Label(current.Running ? "Pause" : "Resume");
-                status.Foreground = Ui.Brush(current.Running ? (Ui.Dark ? "#FF92AB" : "#8C2151") : (Ui.Dark ? "#F4CA83" : "#684113"));
+                status.Text = current.Running ? "Recording…" : "Paused";
+                pause.Content = GlassStyle.Icon(current.Running ? "pause" : "play", 15, GlassStyle.Ink(PanelTone.Media));
+                lamp.Fill = Ui.Brush(current.Running ? "#FF4E71" : "#F5C067");
                 foreach (Window edge in outline)
                     if (edge.Content is Border strip) UiMotion.Fade(strip, current.Running ? 1 : .48, 185);
             }
@@ -98,10 +106,10 @@ internal sealed partial class App
         timer.Tick += async (_, _) =>
         {
             if (quitting) { timer.Stop(); return; }
-            elapsed.Text = Ui.Time(current.Elapsed);
+            elapsed.Text = current.Elapsed.ToString(@"hh\:mm\:ss");
             if (!transitioning && current.EncoderExited)
             {
-                info.Text = "Capture stopped. Recovering recording…";
+                ShowInfo("Capture stopped. Recovering recording…");
                 _ = Finish();
             }
             long quota = library.Settings.LimitsMiB.GetValueOrDefault("Captures");
@@ -112,25 +120,33 @@ internal sealed partial class App
             {
                 if (await Task.Run(() => library.UsedBytes("Captures")) >= quota * 1024L * 1024L && !transitioning)
                 {
-                    info.Text = "Storage limit reached. Saving recording…";
+                    ShowInfo("Storage limit reached. Saving recording…");
                     _ = Finish();
                 }
             }
-            catch (Exception error) { info.Text = error.Message; }
+            catch (Exception error) { ShowInfo(error.Message); }
             finally { checkingQuota = false; }
         };
         controls.Closing += (_, e) => { if (!finishing && !quitting) { e.Cancel = true; _ = Finish(); } };
-        var bar = Ui.Column(Ui.Row(status, Ui.Label("   "), elapsed, Ui.Label("    "), pause, stop),
-            Ui.Row(Ui.Label("Format"), format, Ui.Label("Export quality"), quality, info));
-        bar.Margin = new Thickness(8);
-        var frame = Ui.Frame(bar, radius: 14);
-        frame.Margin = new Thickness(7);
+        var options = Ui.Row(GlassStyle.MediaLabel("Format"), format, GlassStyle.MediaLabel("Quality"), quality);
+        options.Margin = new Thickness(2, 3, 0, 0);
+        var bar = Ui.Column(Ui.Row(lamp, status, elapsed, pause, stop, close), options, info);
+        info.MaxWidth = 290;
+        bar.Margin = new Thickness(9, 4, 8, 5);
+        var frame = Ui.Frame(bar, radius: 16, tone: PanelTone.Media);
+        frame.Margin = new Thickness(10);
         controls.Content = frame;
         UiMotion.Enter(frame, offset: 4);
         controls.Show();
         PlaceToolbar(controls, region);
         Ui.ExcludeFromCapture(controls);
         timer.Start();
+
+        void ShowInfo(string message)
+        {
+            info.Text = message;
+            info.Visibility = Visibility.Visible;
+        }
 
         async Task Finish()
         {
@@ -173,7 +189,14 @@ internal sealed partial class App
         window.IsHitTestVisible = false;
         window.Width = rectangle.Width;
         window.Height = rectangle.Height;
-        var strip = new Border { Background = new LinearGradientBrush(Ui.Brush("#9256FF").Color, Ui.Brush("#FFEBFF").Color, 45) };
+        var horizontal = rectangle.Width > rectangle.Height;
+        var tile = new Rect(0, 0, horizontal ? 14 : 3, horizontal ? 3 : 14);
+        var band = new Rect(0, 0, horizontal ? 8 : 3, horizontal ? 3 : 8);
+        var drawing = new DrawingGroup();
+        drawing.Children.Add(new GeometryDrawing(Ui.Brush("#7957BAFD"), null, new RectangleGeometry(tile)));
+        drawing.Children.Add(new GeometryDrawing(Ui.Brush("#FFF9EEFF"), null, new RectangleGeometry(band)));
+        var ink = new DrawingBrush(drawing) { ViewportUnits = BrushMappingMode.Absolute, Viewport = tile, TileMode = TileMode.Tile };
+        var strip = new Border { Background = ink };
         window.Content = strip;
         UiMotion.Flash(strip, milliseconds: 230);
         window.Show();
@@ -209,7 +232,8 @@ internal sealed partial class App
     {
         if (switchingStorage) return;
         bool video = card.Category == "Video";
-        var item = new PanelWindow(video ? "Recording" : "Screenshot", 456, 365, topmost: true);
+        var item = new PanelWindow(video ? "Recording" : "Screenshot", 466, 353, topmost: true,
+            icon: video ? "video" : "camera", tone: PanelTone.Media);
         var window = item.Window;
         window.Tag = card;
         captureWindows.Add(window);
@@ -222,11 +246,12 @@ internal sealed partial class App
         bool isClosed = false;
         window.Closed += (_, _) => isClosed = true;
         int revision = 0;
-        var format = Ui.Choices(formats, currentFormat);
-        var quality = new QualityPicker(level);
-        var status = Ui.Label("Preparing file…", 11);
-        var stash = Ui.Button("⇩ Shelf", () => Stack(card), "Add to capture shelf");
-        var save = Ui.Button("Save", () => { }, "Save a copy", true);
+        var format = GlassStyle.MediaChoices(formats, currentFormat);
+        var quality = new QualityPicker(level, media: true);
+        var status = GlassStyle.MediaLabel("Preparing file…", 11);
+        status.Opacity = .84;
+        var stash = GlassStyle.IconButton("shelf", "Add to capture shelf", () => Stack(card), PanelTone.Media, 31);
+        var save = GlassStyle.IconButton("save", "Save a copy", () => { }, PanelTone.Media, 31);
         save.IsEnabled = false;
         save.Click += async (_, _) =>
         {
@@ -247,13 +272,16 @@ internal sealed partial class App
             catch (Exception error) { Ui.Error(window, error); }
             finally { pendingExports--; save.IsEnabled = prepared is not null; }
         };
-        var actions = Ui.Row(Ui.Label("Format"), format, Ui.Label("Quality"), quality, save, stash);
+        var tools = Ui.Row(GlassStyle.MediaLabel("Format"), format, GlassStyle.MediaLabel("Quality"), quality);
+        var commands = Ui.Row(stash, save);
+        var actions = new DockPanel { Children = { commands, tools } };
+        DockPanel.SetDock(commands, Dock.Right);
         var toolbar = Ui.Column(actions, status);
         toolbar.Margin = new Thickness(8, 3, 8, 6);
         var visual = new Border
         {
             Background = Ui.Brush("#1A1330"), BorderBrush = Ui.Brush("#C19AFF"), BorderThickness = new Thickness(1.5),
-            CornerRadius = new CornerRadius(6), ClipToBounds = true,
+            CornerRadius = new CornerRadius(8), ClipToBounds = true,
             Effect = new DropShadowEffect { Color = Ui.Tint, BlurRadius = 13, ShadowDepth = 0, Opacity = .75 },
             Margin = new Thickness(8, 3, 8, 3)
         };
@@ -268,12 +296,12 @@ internal sealed partial class App
                     Stretch = Stretch.Uniform, ScrubbingEnabled = true
                 };
                 bool playing = false;
-                var play = Ui.Button("▶  Play", () =>
+                var play = GlassStyle.IconButton("play", "Play or pause", () =>
                 {
                     if (playing) media.Pause(); else media.Play();
                     playing = !playing;
-                }, "Play or pause");
-                var reset = Ui.Button("↺", () => { media.Position = TimeSpan.Zero; }, "Restart video");
+                }, PanelTone.Media);
+                var reset = Ui.Button("↺", () => { media.Position = TimeSpan.Zero; }, "Restart video", tone: PanelTone.Media);
                 media.MediaEnded += (_, _) => { playing = false; media.Position = TimeSpan.Zero; media.Pause(); };
                 media.MediaFailed += (_, e) => status.Text = $"Playback unavailable. {e.ErrorException.Message}";
                 media.Loaded += (_, _) => { media.Play(); media.Pause(); };

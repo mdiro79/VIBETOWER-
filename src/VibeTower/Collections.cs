@@ -56,11 +56,12 @@ internal sealed class CollectionWindow
     private readonly Library library;
     private readonly PanelWindow panel;
     private readonly TextBox search;
-    private readonly ComboBox categories;
+    private readonly ListBox categories;
     private readonly ListBox list;
     private readonly Grid main;
     private readonly Border editor;
     private readonly TextBlock status;
+    private readonly Action<string> markWindowColor;
     private readonly DispatcherTimer saves = new() { Interval = TimeSpan.FromMilliseconds(160) };
     private readonly DispatcherTimer layoutSaves = new() { Interval = TimeSpan.FromMilliseconds(280) };
     private bool refreshing;
@@ -78,19 +79,23 @@ internal sealed class CollectionWindow
         this.owner = owner;
         this.library = library;
         var title = section switch { "Skills" => "Manage Skill", "Prompts" => "Manage Prompt", _ => "Ideas" };
-        panel = new PanelWindow(title, 475, 438, AddWindow);
+        panel = new PanelWindow(title, section == "Ideas" ? 525 : 490, 436, AddWindow,
+            icon: section == "Skills" ? "skills" : section == "Prompts" ? "prompt" : "ideas");
         status = Ui.Label("", 11);
         status.Margin = new Thickness(5, 0, 0, 0);
-        var palette = Palette(windowColor, color => { windowColor = color; panel.Tint(color); DelayLayout(); }, "Window color");
-        var footer = Ui.Row(Ui.Label("Background", 11, true), palette);
-        footer.Margin = new Thickness(10, 1, 8, 9);
+        var palette = Palette(windowColor, color => { windowColor = color; panel.Tint(color); DelayLayout(); }, "Window color",
+            out markWindowColor);
+        var paletteIcon = GlassStyle.Icon("palette", 17);
+        paletteIcon.Margin = new Thickness(3, 0, 6, 0);
+        var footer = Ui.Row(paletteIcon, Ui.Label("Background", 11, true), palette);
+        footer.Margin = new Thickness(12, 1, 8, 10);
         DockPanel.SetDock(footer, Dock.Bottom);
         DockPanel.SetDock(status, Dock.Bottom);
         panel.Contents.Children.Add(footer);
         panel.Contents.Children.Add(status);
 
         search = Ui.Text(hint: $"Search {section.ToLowerInvariant()}");
-        var toolbar = new DockPanel { Margin = new Thickness(9, 0, 9, 3) };
+        var toolbar = new DockPanel { Margin = new Thickness(10, 4, 10, 5) };
         var add = Ui.Button($"+  Add {Kind}", () => AddItem(), primary: true);
         DockPanel.SetDock(add, Dock.Right);
         toolbar.Children.Add(add);
@@ -98,21 +103,27 @@ internal sealed class CollectionWindow
         DockPanel.SetDock(toolbar, Dock.Top);
         panel.Contents.Children.Add(toolbar);
         main = new Grid { Margin = new Thickness(9, 0, 9, 2) };
-        main.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 100 });
-        main.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
-        var sidebar = new DockPanel { Margin = new Thickness(0, 0, 5, 0) };
-        categories = Ui.Choices(["All categories"], "All categories");
-        categories.ToolTip = "Filter by category";
-        DockPanel.SetDock(categories, Dock.Top);
+        main.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(section == "Skills" ? 2.2 : 2, GridUnitType.Star), MinWidth = 100 });
+        main.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(section == "Skills" ? 2.8 : 3, GridUnitType.Star) });
+        var sidebar = new DockPanel { Margin = new Thickness(0, 0, 6, 0) };
+        categories = new ListBox { ItemContainerStyle = MenuItemStyle(), BorderThickness = new Thickness(0), Background = Brushes.Transparent,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, MaxHeight = 139, Margin = new Thickness(3, 0, 3, 3) };
+        System.Windows.Automation.AutomationProperties.SetName(categories, "Filter by category");
+        ScrollViewer.SetHorizontalScrollBarVisibility(categories, ScrollBarVisibility.Disabled);
+        DockPanel.SetDock(categories, section == "Ideas" ? Dock.Top : Dock.Bottom);
         sidebar.Children.Add(categories);
-        list = new ListBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = Ui.Ink,
+        list = new ListBox { ItemContainerStyle = MenuItemStyle(), Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = Ui.Ink,
             HorizontalContentAlignment = HorizontalAlignment.Stretch };
         System.Windows.Automation.AutomationProperties.SetName(list, section);
         ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
-        VirtualizingPanel.SetIsVirtualizing(list, true);
+        if (section is "Skills" or "Ideas")
+            list.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel)));
+        VirtualizingPanel.SetIsVirtualizing(list, section == "Prompts");
         sidebar.Children.Add(list);
-        main.Children.Add(sidebar);
-        editor = new Border { CornerRadius = new CornerRadius(9), Background = Ui.Glass(),
+        main.Children.Add(new Border { Child = sidebar, CornerRadius = new CornerRadius(12),
+            Background = Ui.Brush(Ui.Dark ? "#344B4578" : "#86F9F8FF"),
+            BorderBrush = Ui.Brush(Ui.Dark ? "#4B8C7FC1" : "#A0FFFFFF"), BorderThickness = new Thickness(1) });
+        editor = new Border { CornerRadius = new CornerRadius(12), Background = Ui.Brush(Ui.Dark ? "#30395891" : "#78FFFFFF"),
             BorderThickness = new Thickness(1), BorderBrush = Ui.Brush(Ui.Dark ? "#806FA3" : "#E3DAF9") };
         Grid.SetColumn(editor, 1);
         main.Children.Add(editor);
@@ -162,6 +173,7 @@ internal sealed class CollectionWindow
             Window.Top = layout.Top;
             windowColor = layout.Color;
             panel.Tint(windowColor);
+            markWindowColor(windowColor);
             Ui.KeepOnScreen(Window, launcher);
         }
         else if (peer is not null && peer.Window.IsVisible)
@@ -203,14 +215,39 @@ internal sealed class CollectionWindow
     {
         if (current is not null && !library.Items(Section).Contains(current)) current = null;
         bool editing = editor.IsKeyboardFocusWithin;
-        string chosen = categories.SelectedItem as string ?? "All categories";
+        string chosen = (categories.SelectedItem as ListBoxItem)?.Tag as string ?? "";
         refreshing = true;
         categories.Items.Clear();
-        categories.Items.Add("All categories");
-        foreach (string category in library.Items(Section).Select(item => item.Category).Where(x => x.Length > 0)
-            .Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase))
-            categories.Items.Add(category);
-        categories.SelectedItem = categories.Items.Contains(chosen) ? chosen : "All categories";
+        var cards = library.Items(Section);
+        AddCategory("", Section == "Ideas" ? "All ideas" : "All categories", cards.Count, "#6750E8");
+        int index = 0;
+        foreach (var group in cards.Where(item => item.Category.Length > 0)
+                     .GroupBy(item => item.Category, StringComparer.CurrentCultureIgnoreCase)
+                     .OrderBy(group => group.Key, StringComparer.CurrentCultureIgnoreCase))
+        {
+            string[] folderColors = ["#527C96", "#E69737", "#EC754D", "#3E4BCA"];
+            AddCategory(group.Key, group.Key, group.Count(), folderColors[index++ % folderColors.Length]);
+        }
+        categories.SelectedItem = categories.Items.Cast<ListBoxItem>().FirstOrDefault(
+            item => string.Equals((string)item.Tag, chosen, StringComparison.CurrentCultureIgnoreCase)) ?? categories.Items[0];
+
+        void AddCategory(string value, string name, int count, string color)
+        {
+            var icon = GlassStyle.Icon("folder", 15, Ui.Brush(color));
+            icon.Margin = new Thickness(0, 0, 6, 0);
+            var description = Ui.Label(name, 12);
+            description.TextWrapping = TextWrapping.NoWrap;
+            description.TextTrimming = TextTrimming.CharacterEllipsis;
+            var total = Ui.Label(count.ToString(), 11);
+            total.Foreground = Ui.Muted;
+            var row = new DockPanel { Children = { icon, total, description } };
+            DockPanel.SetDock(icon, Dock.Left);
+            DockPanel.SetDock(total, Dock.Right);
+            var tile = new ListBoxItem { Content = row, Tag = value, Padding = new Thickness(5, 3, 5, 3),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            System.Windows.Automation.AutomationProperties.SetName(tile, name);
+            categories.Items.Add(tile);
+        }
         refreshing = false;
         FillList();
         if (!editing || current is null) Edit();
@@ -222,17 +259,54 @@ internal sealed class CollectionWindow
         refreshing = true;
         list.Items.Clear();
         string query = search.Text.Trim();
-        string category = categories.SelectedItem as string ?? "All categories";
+        string category = (categories.SelectedItem as ListBoxItem)?.Tag as string ?? "";
         foreach (var card in library.Items(Section).AsEnumerable().Reverse())
         {
-            if (category != "All categories" && !string.Equals(card.Category, category, StringComparison.CurrentCultureIgnoreCase)) continue;
+            if (category.Length > 0 && !string.Equals(card.Category, category, StringComparison.CurrentCultureIgnoreCase)) continue;
             if (query.Length != 0 && !new[] { card.Name, card.Category, card.Text }.Any(x => x.Contains(query, StringComparison.CurrentCultureIgnoreCase))
                 && !card.Files.Any(x => x.Contains(query, StringComparison.CurrentCultureIgnoreCase))) continue;
-            var label = Ui.Label($"{card.Icon}  {card.Name}", bold: true);
-            var headline = Ui.Column(label, Ui.Label(card.Category.Length > 0 ? card.Category : "Uncategorized", 10));
-            var tile = Ui.Frame(headline, card.Color, 8);
-            tile.Padding = new Thickness(6, 4, 5, 4);
-            var item = new ListBoxItem { Content = tile, Tag = card, Padding = new Thickness(0), Margin = new Thickness(2), HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            var label = Ui.Label(card.Name, 12, true);
+            label.TextWrapping = TextWrapping.NoWrap;
+            label.TextTrimming = TextTrimming.CharacterEllipsis;
+            var picture = Section == "Ideas" ? AttachmentImage(card, 112) : null;
+            UIElement content;
+            Brush tileFill = Ui.Glass(card.Color);
+            if (Section == "Skills")
+            {
+                var icon = Ui.Label(card.Icon.Length > 0 ? card.Icon : "✦", 24, true);
+                icon.Foreground = Ui.Brush(card.Color.Length > 0 ? card.Color : "#7545EA");
+                icon.HorizontalAlignment = HorizontalAlignment.Center;
+                icon.Height = 29;
+                content = icon;
+                if (!Ui.Dark && card.Color.Length > 0)
+                {
+                    var tint = Ui.Brush(card.Color).Color;
+                    tint.A = 43;
+                    tileFill = new LinearGradientBrush(Colors.White, tint, 115);
+                }
+            }
+            else if (Section == "Ideas")
+            {
+                var art = new Border { Height = 65, CornerRadius = new CornerRadius(7), Background = picture is null
+                    ? Ui.Glass(card.Color) : new ImageBrush(picture) { Stretch = Stretch.UniformToFill }, Margin = new Thickness(0, 0, 0, 3) };
+                if (picture is null) art.Child = GlassStyle.Icon("ideas", 25, Ui.Accent);
+                content = Ui.Column(art, label);
+            }
+            else
+            {
+                var icon = GlassStyle.Icon(card.Files.Any(IsPicture) ? "image" : "prompt", 16, Ui.Accent);
+                icon.Margin = new Thickness(1, 0, 6, 0);
+                content = new DockPanel { Children = { icon, label } };
+            }
+            var tile = new Border { Child = content, Padding = new Thickness(5, 4, 5, 4), CornerRadius = new CornerRadius(8),
+                Background = tileFill, BorderThickness = new Thickness(1),
+                BorderBrush = Ui.Brush(Ui.Dark ? "#6B8476D7" : "#E8FFFFFF") };
+            var item = new ListBoxItem { Content = tile, Tag = card, Padding = new Thickness(0), Margin = new Thickness(2),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, Cursor = System.Windows.Input.Cursors.Hand };
+            if (Section == "Skills") item.Width = 42;
+            if (Section == "Ideas") item.Width = 76;
+            item.ToolTip = card.Name;
+            System.Windows.Automation.AutomationProperties.SetName(item, card.Name);
             list.Items.Add(item);
             if (card == current) list.SelectedItem = item;
             Ui.Draggable(item, () => Task.FromResult(Export(card)));
@@ -264,20 +338,45 @@ internal sealed class CollectionWindow
     {
         if (current is not { } item)
         {
-            editor.Child = new TextBlock { Text = Section == "Skills" ? "Drop SKILL.md, a folder, or a ZIP here." : $"Select or add a {Kind}. Drop text and files here.", Foreground = Ui.Muted,
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(11), VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center };
+            var icon = GlassStyle.Icon(Section == "Skills" ? "skills" : "plus", 30, Ui.Accent);
+            var hint = Ui.Label(Section == "Skills" ? "Drop SKILL.md, a folder, or a ZIP here" : $"Add {Kind} or drop text and files", 12, true);
+            hint.Margin = new Thickness(0, 7, 0, 0);
+            hint.TextAlignment = TextAlignment.Center;
+            var prompt = Ui.Column(icon, hint);
+            prompt.VerticalAlignment = VerticalAlignment.Center;
+            prompt.Margin = new Thickness(14);
+            if (Section == "Skills") editor.Child = prompt;
+            else
+            {
+                var add = Ui.Button("", () => AddItem(), $"Add {Kind}");
+                add.Content = prompt;
+                add.Margin = new Thickness(15);
+                editor.Child = add;
+            }
             return;
         }
         var form = Ui.Column();
-        form.Margin = new Thickness(8, 0, 8, 8);
+        form.Margin = new Thickness(9, 4, 9, 8);
         var title = Ui.Text(item.Name, $"Rename the {Kind}");
         var category = Ui.Text(item.Category, "Enter a category");
         Persian(title);
         Persian(category);
-        form.Children.Add(Ui.Label("Name", 11, true));
+        title.FontWeight = FontWeights.SemiBold;
         form.Children.Add(title);
-        form.Children.Add(Ui.Label("Category", 11, true));
-        form.Children.Add(category);
+        if (Section == "Skills")
+        {
+            form.Children.Add(Ui.Label("Category", 11, true));
+            form.Children.Add(category);
+        }
+        if (Section != "Skills" && AttachmentImage(item, 480) is { } illustration)
+        {
+            var preview = new Border { Height = 96, CornerRadius = new CornerRadius(8),
+                Margin = new Thickness(0, 2, 0, 6),
+                Background = new ImageBrush(illustration) { Stretch = Stretch.UniformToFill } };
+            form.Children.Add(preview);
+            var imageFile = item.Files.First(IsPicture);
+            Ui.Draggable(preview, () => Task.FromResult(new[] { library.FilePath(Section, item, imageFile) }));
+        }
         title.TextChanged += (_, _) => { item.Name = title.Text; Persian(title); Change(); };
         category.TextChanged += (_, _) => { item.Category = category.Text.Trim(); Persian(category); Change(); };
         if (Section == "Skills")
@@ -289,16 +388,20 @@ internal sealed class CollectionWindow
         else
         {
             var body = Ui.Text(item.Text, Section == "Prompts" ? "Write a prompt" : "Write an idea", multi: true);
-            body.MinHeight = 79;
+            body.MinHeight = Section == "Ideas" ? 59 : 76;
             body.MaxHeight = 230;
             Persian(body);
-            form.Children.Add(Ui.Label(Section == "Prompts" ? "Prompt text" : "Idea text", 11, true));
+            if (Section == "Prompts") form.Children.Add(Ui.Label("Prompt text", 11, true));
             form.Children.Add(body);
             body.TextChanged += (_, _) => { item.Text = body.Text; Persian(body); Change(); };
+            var group = Ui.Row(GlassStyle.Icon("folder", 15, Ui.Accent), category);
+            category.MinWidth = 92;
+            group.Margin = new Thickness(1, 1, 0, 0);
+            form.Children.Add(group);
         }
 
-        form.Children.Add(Palette(item.Color, value => { item.Color = value; editor.Background = Ui.Glass(value); Change(); }, $"{Kind} color"));
-        editor.Background = Ui.Glass(item.Color);
+        form.Children.Add(Palette(item.Color, value => { item.Color = value; editor.Background = Ui.Glass(value); Change(); }, $"{Kind} color", out _));
+        editor.Background = item.Color.Length == 0 ? Ui.Brush(Ui.Dark ? "#30395891" : "#8AFFFFFF") : Ui.Glass(item.Color);
         var handle = Ui.Frame(Ui.Label($"  ↗  Drag {Kind} out", 12, true), radius: 7);
         handle.Padding = new Thickness(3, 4, 3, 4);
         handle.Margin = new Thickness(0, 3, 0, 4);
@@ -349,7 +452,7 @@ internal sealed class CollectionWindow
         row.Children.Add(link);
         form.Children.Add(row);
 
-        if (new[] { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tiff" }.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
+        if (IsPicture(file) && (Section == "Skills" || file != item.Files.First(IsPicture)))
         {
             try
             {
@@ -434,18 +537,71 @@ internal sealed class CollectionWindow
         owner.UpdateCollections(Section, this);
     }
 
-    private static StackPanel Palette(string current, Action<string> changed, string title)
+    private ImageSource? AttachmentImage(Card item, int width)
+    {
+        if (item.Files.FirstOrDefault(IsPicture) is not { } file) return null;
+        try { return Encoder.Bitmap(library.FilePath(Section, item, file), width); }
+        catch (IOException) { return null; }
+        catch (NotSupportedException) { return null; }
+        catch (FileFormatException) { return null; }
+    }
+
+    private static bool IsPicture(string file) => Path.GetExtension(file).ToLowerInvariant() is
+        ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".tiff";
+
+    private static Style MenuItemStyle()
+    {
+        var shell = new FrameworkElementFactory(typeof(Border), "Shell");
+        shell.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+        shell.SetValue(Border.CornerRadiusProperty, new CornerRadius(7));
+        shell.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
+        shell.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+        var content = new FrameworkElementFactory(typeof(ContentPresenter));
+        shell.AppendChild(content);
+        var template = new ControlTemplate(typeof(ListBoxItem)) { VisualTree = shell };
+        var selected = new Trigger { Property = ListBoxItem.IsSelectedProperty, Value = true };
+        selected.Setters.Add(new Setter(Border.BorderBrushProperty, Ui.Accent, "Shell"));
+        selected.Setters.Add(new Setter(Border.BackgroundProperty, Ui.Brush(Ui.Dark ? "#714F9CB8" : "#B5CDB9FF"), "Shell"));
+        template.Triggers.Add(selected);
+        var over = new Trigger { Property = ListBoxItem.IsMouseOverProperty, Value = true };
+        over.Setters.Add(new Setter(Border.BorderBrushProperty, Ui.Brush(Ui.Dark ? "#B99AFE" : "#A891ED"), "Shell"));
+        template.Triggers.Add(over);
+        var style = new Style(typeof(ListBoxItem));
+        style.Setters.Add(new Setter(Control.TemplateProperty, template));
+        return style;
+    }
+
+    private static StackPanel Palette(string current, Action<string> changed, string title, out Action<string> mark)
     {
         var row = Ui.Row();
+        var swatches = new Dictionary<string, Border>();
+        void Mark(string selected)
+        {
+            foreach (var (color, ring) in swatches)
+                ring.BorderBrush = color == selected ? Ui.Accent : Brushes.Transparent;
+        }
         foreach (string color in Ui.Colors)
         {
-            var swatch = Ui.Button("●", () => changed(color), string.IsNullOrEmpty(color) ? $"Default {title.ToLowerInvariant()}" : $"{title} {color}");
-            swatch.Content = new TextBlock { Text = "●", Foreground = color.Length == 0 ? Ui.Muted : Ui.Brush(color), FontSize = 11 };
-            swatch.Padding = new Thickness(1);
-            swatch.MinHeight = 18;
-            swatch.Width = 20;
+            var swatch = Ui.Button("", () => { changed(color); Mark(color); },
+                color.Length == 0 ? $"Default {title.ToLowerInvariant()}" : $"{title} {color}");
+            var dot = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1),
+                Background = Ui.Brush(color.Length == 0 ? "#ECECFF" : color), BorderBrush = Ui.Brush("#B4FFFFFF") };
+            var ring = new Border { Width = 19, Height = 19, CornerRadius = new CornerRadius(10),
+                BorderThickness = new Thickness(1.5), Child = dot };
+            swatches.Add(color, ring);
+            swatch.Content = ring;
+            swatch.Padding = new Thickness(0);
+            swatch.MinHeight = 0;
+            swatch.Height = 22;
+            swatch.Width = 22;
+            swatch.BorderThickness = new Thickness(0);
+            swatch.Background = Brushes.Transparent;
+            swatch.Margin = new Thickness(1);
             row.Children.Add(swatch);
         }
+        row.Margin = new Thickness(4, 0, 0, 0);
+        Mark(current);
+        mark = Mark;
         return row;
     }
 
