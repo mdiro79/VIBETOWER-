@@ -4,7 +4,7 @@
 
 [Download for Windows](https://github.com/mdiro79/VIBETOWER-/releases) · [English guide](docs/guide.en.md) · [راهنمای فارسی](docs/guide.fa.md)
 
-![VibeTower radial menu design, with six tools arranged around a purple star](ui%20pics/Ethereal%20Castle%20Radial%20Menu.png)
+![VibeTower on Windows, with six desktop tools around the purple star](docs/images/menu.png)
 
 | Tool | What it does |
 | --- | --- |
@@ -20,7 +20,7 @@
 ## Install
 
 1. Download the latest **VibeTower-Setup-…-win-x64.exe** from [GitHub Releases](https://github.com/mdiro79/VIBETOWER-/releases).
-2. Run it on **64-bit Windows 11 or Windows 10 version 2004 or later**. Setup installs for the current account.
+2. Run it on **64-bit Windows 11 or Windows 10 version 2004 or later**. Setup installs for the current account and is unsigned.
 3. Leave **Download FFmpeg media engine** selected for recording and all export formats. Setup checks the publisher's download against a pinned SHA-256. If you're offline, run the media engine installer later from Settings.
 4. Start VibeTower from the Start menu. Click the floating star to open its menu or drag the star to move it. Settings and Exit are also available from the tray icon.
 

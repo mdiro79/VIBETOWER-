@@ -2,11 +2,13 @@
 
 [Home](../README.md) · [راهنمای فارسی](guide.fa.md) · [Windows installer](https://github.com/mdiro79/VIBETOWER-/releases)
 
-The illustrations come from the original VibeTower design. Some labels and control positions in the app differ from the illustrations.
+The guide includes Windows previews and illustrations from the original VibeTower design. Some labels and control positions differ in the design illustrations.
 
 ## Launcher and themes
 
 Click the floating star to open the radial menu. Drag the launcher to move it. Press Esc or click away to dismiss the menu. The star at the center of the open menu is a placeholder. Choose **Light** or **Dark** in Settings.
+
+![The app’s radial menu, with Settings below it](images/menu.png)
 
 ![Light radial menu and floating icon design](../ui%20pics/Dreamy%20Glass%20Radial%20Menu%20UI.png)
 
@@ -62,6 +64,8 @@ Choose **Ideas**, then **Add idea**, or use the header **+** to start a new idea
 ![Ideas design showing the editor, drag-and-drop attachments, categories and multiple pages](../ui%20pics/Dreamy%20Ideas%20Manager%20UI%20Tutorial.png)
 
 ## Settings and autosave
+
+![VibeTower Settings on Windows, with library location, recording options, per-section limits and cache controls](images/settings.png)
 
 Open **Settings** under the radial menu, from the launcher's right-click menu, or from the tray icon.
 
