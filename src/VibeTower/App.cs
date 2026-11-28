@@ -46,6 +46,7 @@ internal sealed partial class App : Application
                 return 1;
             }
         }
+        if (args.Contains("--smoke-media")) return SmokeChecks.RunMedia();
         if (args.Contains("--smoke-test")) return SmokeChecks.Run();
         using var singleton = new Mutex(true, @"Local\VibeTower.App", out bool first);
         if (!first) return 0;

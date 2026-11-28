@@ -35,7 +35,9 @@ dotnet publish src/VibeTower -c Release -r win-x64 --self-contained -p:DebugType
 To build the setup executable, install NSIS 3 and run:
 
 ```powershell
-makensis "/DVERSION=0.1.0" "/DPUBLISH=$PWD/artifacts/app" "/DOUTPUT=$PWD/artifacts/VibeTower-Setup-0.1.0-win-x64.exe" installer/VibeTower.nsi
+$publish = (Resolve-Path artifacts/app).Path
+$setup = Join-Path $PWD 'artifacts/VibeTower-Setup-0.1.0-win-x64.exe'
+makensis "/DVERSION=0.1.0" "/DPUBLISH_FILES=$publish\*" "/DOUTPUT=$setup" installer/VibeTower.nsi
 ```
 
 The Windows build and installer are x64. The published app is self-contained. The installer downloads FFmpeg from its Windows build publisher. Media capture and video playback use Windows desktop APIs. [FFmpeg build information and source links](https://www.gyan.dev/ffmpeg/builds/) · [NAudio](https://github.com/naudio/NAudio)

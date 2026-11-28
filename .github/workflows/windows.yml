@@ -37,6 +37,7 @@ jobs:
           name: VibeTower-settings-preview
           path: artifacts/docs/settings.png
       - name: Build installer
+        id: installer
         shell: pwsh
         run: |
           $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS/makensis.exe'
@@ -47,10 +48,27 @@ jobs:
           $version = [xml](Get-Content src/VibeTower/VibeTower.csproj -Raw)
           $version = $version.Project.PropertyGroup.Version
           $target = Join-Path $PWD "artifacts/VibeTower-Setup-$version-win-x64.exe"
-          & $nsis "/DVERSION=$version" "/DPUBLISH=$PWD/artifacts/app" "/DOUTPUT=$target" installer/VibeTower.nsi
+          $publish = (Resolve-Path artifacts/app).Path
+          & $nsis "/DVERSION=$version" "/DPUBLISH_FILES=$publish\*" "/DOUTPUT=$target" installer/VibeTower.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $sha = (Get-FileHash -Algorithm SHA256 $target).Hash.ToLowerInvariant()
           "$sha  $(Split-Path -Leaf $target)" | Set-Content -Encoding ascii artifacts/SHA256SUMS.txt
+          "path=$target" >> $env:GITHUB_OUTPUT
+      - name: Install and exercise screen capture on Windows
+        shell: pwsh
+        env:
+          SETUP: ${{ steps.installer.outputs.path }}
+        run: |
+          $install = Start-Process -FilePath $env:SETUP -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { exit $install.ExitCode }
+          $installed = Join-Path $env:LOCALAPPDATA 'Programs/VibeTower/app'
+          if (!(Test-Path (Join-Path $installed 'ffmpeg.exe'))) {
+            Get-Content (Join-Path $env:TEMP 'VibeTower-media-setup.log') -ErrorAction SilentlyContinue
+            throw 'The installed media engine is missing.'
+          }
+          $test = Start-Process -FilePath (Join-Path $installed 'VibeTower.exe') -ArgumentList '--smoke-media' -Wait -PassThru
+          Get-Content (Join-Path $env:TEMP 'VibeTower-media-smoke.log')
+          if ($test.ExitCode -ne 0) { exit $test.ExitCode }
       - uses: actions/upload-artifact@v4
         with:
           name: VibeTower-Windows-x64

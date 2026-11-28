@@ -46,7 +46,7 @@ FunctionEnd
 Section "VibeTower" product
     SectionIn RO
     SetOutPath "$INSTDIR\app"
-    File /r "${PUBLISH}/*"
+    File /r "${PUBLISH_FILES}"
     CreateDirectory "$SMPROGRAMS\VibeTower"
     CreateShortcut "$SMPROGRAMS\VibeTower\VibeTower.lnk" "$INSTDIR\app\VibeTower.exe"
     WriteUninstaller "$INSTDIR\Uninstall.exe"

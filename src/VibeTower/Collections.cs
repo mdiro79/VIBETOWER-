@@ -305,7 +305,7 @@ internal sealed class CollectionWindow
         Ui.Draggable(handle, () => Task.FromResult(Export(item)));
         form.Children.Add(handle);
 
-        var filesButton = Ui.Button(Section == "Prompts" ? "+ Reference" : "+ Attachment", () =>
+        var filesButton = Ui.Button(Section == "Skills" ? "Import files" : Section == "Prompts" ? "+ Reference" : "+ Attachment", () =>
         {
             var picker = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = $"Attach files to {item.Name}" };
             if (picker.ShowDialog(Window) != true) return;

@@ -31,6 +31,55 @@ internal static class SmokeChecks
         finally { workspace.Delete(recursive: true); }
     }
 
+    public static int RunMedia()
+    {
+        string log = Path.Combine(Path.GetTempPath(), "VibeTower-media-smoke.log");
+        var folder = Directory.CreateTempSubdirectory("vibetower-capture-");
+        try
+        {
+            TestMedia(folder.FullName).GetAwaiter().GetResult();
+            File.WriteAllText(log, "PASS: Windows region screenshot, image conversion, pause/resume recording, and video export.");
+            return 0;
+        }
+        catch (Exception error)
+        {
+            File.WriteAllText(log, error.ToString());
+            return 1;
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
+    private static async Task TestMedia(string folder)
+    {
+        var screen = System.Windows.Forms.Screen.PrimaryScreen ?? throw new InvalidOperationException("Windows has no capture display.");
+        var library = new Library(folder);
+        var encoder = new Encoder(library);
+        var region = new System.Drawing.Rectangle(screen.Bounds.X + 80, screen.Bounds.Y + 80, 320, 192);
+        var capture = await encoder.Screenshot(region);
+        using (var bitmap = new System.Drawing.Bitmap(encoder.Source(capture)))
+            Require(bitmap.Width == 320 && bitmap.Height == 192, "The screenshot dimensions did not match the region.");
+        foreach (string format in Encoder.ImageFormats)
+            Require(new FileInfo(await encoder.Output(capture, format, 4)).Length > 0, $"{format} conversion failed.");
+
+        var recording = new Recorder(library, region, 3);
+        try
+        {
+            await recording.Resume();
+            await Task.Delay(1750);
+            await recording.Pause();
+            await recording.Resume();
+            await Task.Delay(1300);
+            var video = await recording.Stop() ?? throw new InvalidOperationException("The Windows recording had no frames.");
+            foreach (string format in Encoder.VideoFormats)
+            {
+                var videoPath = await encoder.Output(video, format, 3);
+                await Encoder.Run(["-i", videoPath, "-f", "null", "-"]);
+            }
+            Require(!Recorder.Pending(library).Any(), "The completed recording still appeared as pending.");
+        }
+        finally { await recording.Pause(); }
+    }
+
     private static async Task Storage(string root)
     {
         string settings = Path.Combine(root, "config");

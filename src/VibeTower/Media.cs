@@ -188,7 +188,7 @@ internal sealed class Recorder
             "-f", "gdigrab", "-framerate", fps.ToString(), "-draw_mouse", library.Settings.Cursor ? "1" : "0",
             "-offset_x", region.X.ToString(), "-offset_y", region.Y.ToString(), "-video_size", $"{region.Width}x{region.Height}",
             "-i", "desktop", "-an", "-vf", Encoder.Scale(percent, true), "-c:v", "libx264",
-            "-preset", "ultrafast", "-crf", (37 - identity.Level * 4).ToString(), "-pix_fmt", "yuv420p",
+            "-preset", "ultrafast", "-threads", Math.Clamp(Environment.ProcessorCount / 2, 2, 8).ToString(), "-crf", (37 - identity.Level * 4).ToString(), "-pix_fmt", "yuv420p",
             "-force_key_frames", forceInterval, "-f", "segment", "-segment_format", "matroska",
             "-segment_time", "3", "-reset_timestamps", "1", Path.Combine(directory, "frame-%07d.mkv")
         ]);
@@ -277,8 +277,8 @@ internal sealed class Recorder
                 WriteList(playlist, fragments);
                 try
                 {
-                    await Encoder.Run([.. concat, "-map", "0:v:0", "-c", "copy", joined]);
-                    if (new FileInfo(joined).Length > 1500) break;
+                    await Encoder.Run(["-xerror", .. concat, "-map", "0:v:0", "-c", "copy", joined]);
+                    if (new FileInfo(joined).Length > 768) break;
                 }
                 catch (IOException) when (fragments.Count > 1) { }
                 fragments.RemoveAt(fragments.Count - 1);
