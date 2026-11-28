@@ -317,7 +317,7 @@ internal sealed partial class App : Application
         else window.Close();
     }
 
-    private void RebuildShelf()
+    private void RebuildShelf(bool newCapture = false)
     {
         shelf?.Close();
         shelf = null;
@@ -385,6 +385,7 @@ internal sealed partial class App : Application
             Ui.Draggable(hit, async () => [await PrepareDrag(card)], item);
             canvas.Children.Add(item);
             canvas.Children.Add(hit);
+            if (newCapture && i == 0) UiMotion.Fade(item, 1, 200, .2);
         }
 
         Ui.FileDrop(canvas, StackFiles);
@@ -431,7 +432,7 @@ internal sealed partial class App : Application
         card.Stacked = true;
         shelfOffset = 0;
         library.Save("Captures");
-        Dispatcher.BeginInvoke(() => RebuildShelf());
+        Dispatcher.BeginInvoke(() => RebuildShelf(newCapture: true));
         foreach (var window in captureWindows.Where(x => Equals(x.Tag, card)).ToArray()) window.Close();
     }
 

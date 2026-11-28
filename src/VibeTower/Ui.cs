@@ -105,7 +105,7 @@ internal static class Ui
             BorderBrush = Brush(Dark ? "#846CB3" : "#BCACE6"), BorderThickness = new Thickness(1),
             ToolTip = hint
         };
-        var border = new FrameworkElementFactory(typeof(Border));
+        var border = new FrameworkElementFactory(typeof(Border), "Chrome");
         border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
         foreach (var (property, name) in new[]
         {
@@ -118,10 +118,11 @@ internal static class Ui
         border.AppendChild(presenter);
         var template = new ControlTemplate(typeof(Button)) { VisualTree = border };
         var hovered = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        hovered.Setters.Add(new Setter(Control.BackgroundProperty, Brush(Dark ? "#8660BF" : "#DCCBFF")));
+        hovered.Setters.Add(new Setter(Border.BackgroundProperty, Brush(Dark ? "#8660BF" : "#DCCBFF"), "Chrome"));
         template.Triggers.Add(hovered);
         var focused = new Trigger { Property = UIElement.IsKeyboardFocusedProperty, Value = true };
-        focused.Setters.Add(new Setter(Control.BorderBrushProperty, Accent));
+        focused.Setters.Add(new Setter(Border.BorderBrushProperty, Accent, "Chrome"));
+        focused.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(2), "Chrome"));
         template.Triggers.Add(focused);
         var disabled = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
         disabled.Setters.Add(new Setter(UIElement.OpacityProperty, .45));
