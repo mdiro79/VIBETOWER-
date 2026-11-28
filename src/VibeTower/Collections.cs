@@ -78,7 +78,7 @@ internal sealed class CollectionWindow
         Section = section;
         this.owner = owner;
         this.library = library;
-        var title = section switch { "Skills" => "Manage Skill", "Prompts" => "Manage Prompt", _ => "Ideas" };
+        var title = section;
         panel = new PanelWindow(title, section == "Ideas" ? 525 : 490, 436, AddWindow,
             icon: section == "Skills" ? "skills" : section == "Prompts" ? "prompt" : "ideas");
         status = Ui.Label("", 11);
@@ -96,7 +96,10 @@ internal sealed class CollectionWindow
 
         search = Ui.Text(hint: $"Search {section.ToLowerInvariant()}");
         var toolbar = new DockPanel { Margin = new Thickness(10, 4, 10, 5) };
-        var add = Ui.Button($"+  Add {Kind}", () => AddItem(), primary: true);
+        var add = Ui.Button($"Add {Kind}", () => AddItem(), primary: true);
+        var addIcon = GlassStyle.Icon("plus", 14, Ui.Ink);
+        addIcon.Margin = new Thickness(0, 0, 5, 0);
+        add.Content = Ui.Row(addIcon, Ui.Label($"Add {Kind}", 13, true));
         DockPanel.SetDock(add, Dock.Right);
         toolbar.Children.Add(add);
         toolbar.Children.Add(Ui.Search(search, $"Search {Section.ToLowerInvariant()}"));
@@ -121,8 +124,8 @@ internal sealed class CollectionWindow
         VirtualizingPanel.SetIsVirtualizing(list, section == "Prompts");
         sidebar.Children.Add(list);
         main.Children.Add(new Border { Child = sidebar, CornerRadius = new CornerRadius(12),
-            Background = Ui.Brush(Ui.Dark ? "#344B4578" : "#86F9F8FF"),
-            BorderBrush = Ui.Brush(Ui.Dark ? "#4B8C7FC1" : "#A0FFFFFF"), BorderThickness = new Thickness(1) });
+            Background = Ui.Brush(Ui.Dark ? "#6012132A" : "#4CFFFFFF"),
+            BorderBrush = Ui.Brush(Ui.Dark ? "#618D80C5" : "#B6FFFFFF"), BorderThickness = new Thickness(1) });
         editor = new Border { CornerRadius = new CornerRadius(12), Background = Ui.Brush(Ui.Dark ? "#30395891" : "#78FFFFFF"),
             BorderThickness = new Thickness(1), BorderBrush = Ui.Brush(Ui.Dark ? "#806FA3" : "#E3DAF9") };
         Grid.SetColumn(editor, 1);
@@ -574,11 +577,14 @@ internal sealed class CollectionWindow
     private static StackPanel Palette(string current, Action<string> changed, string title, out Action<string> mark)
     {
         var row = Ui.Row();
-        var swatches = new Dictionary<string, Border>();
+        var swatches = new Dictionary<string, (Border Ring, Button Button)>();
         void Mark(string selected)
         {
-            foreach (var (color, ring) in swatches)
+            foreach (var (color, (ring, button)) in swatches)
+            {
                 ring.BorderBrush = color == selected ? Ui.Accent : Brushes.Transparent;
+                System.Windows.Automation.AutomationProperties.SetItemStatus(button, color == selected ? "Selected" : "");
+            }
         }
         foreach (string color in Ui.Colors)
         {
@@ -588,7 +594,7 @@ internal sealed class CollectionWindow
                 Background = Ui.Brush(color.Length == 0 ? "#ECECFF" : color), BorderBrush = Ui.Brush("#B4FFFFFF") };
             var ring = new Border { Width = 19, Height = 19, CornerRadius = new CornerRadius(10),
                 BorderThickness = new Thickness(1.5), Child = dot };
-            swatches.Add(color, ring);
+            swatches.Add(color, (ring, swatch));
             swatch.Content = ring;
             swatch.Padding = new Thickness(0);
             swatch.MinHeight = 0;

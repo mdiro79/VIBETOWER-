@@ -130,6 +130,14 @@ internal sealed partial class App : Application
         badge.LostMouseCapture += (_, _) => UiMotion.To(lift, TranslateTransform.YProperty, badge.IsMouseOver && UiMotion.Enabled ? -2 : 0);
         badge.Margin = new Thickness(8);
         badge.Cursor = Cursors.Hand;
+        badge.Focusable = true;
+        System.Windows.Automation.AutomationProperties.SetName(badge, "Open VibeTower menu");
+        badge.KeyDown += (_, e) =>
+        {
+            if (e.Key is not (Key.Enter or Key.Space)) return;
+            e.Handled = true;
+            ToggleRadial();
+        };
         badge.ToolTip = "VibeTower · Click to open · Drag to move";
         var context = new ContextMenu();
         foreach (var command in new (string, Action)[]
@@ -192,12 +200,12 @@ internal sealed partial class App : Application
 
         var buttons = new (string Name, string Icon, int Start, int End, Action Click)[]
         {
-            ("Screenshot", "camera", -135, -45, () => Capture(false)),
-            ("Record", "video", -45, 28, () => Capture(true)),
-            ("Prompt", "prompt", 28, 62, () => OpenCollection("Prompts")),
-            ("Ideas", "ideas", 62, 101, () => OpenCollection("Ideas")),
-            ("Manage\nSkill", "skills", 101, 152, () => OpenCollection("Skills")),
-            ("Work\nPulse", "pulse", 152, 225, OpenPulse)
+            ("Screenshot", "camera", -119, -61, () => Capture(false)),
+            ("Record", "video", -59, -1, () => Capture(true)),
+            ("Prompt", "prompt", 1, 59, () => OpenCollection("Prompts")),
+            ("Ideas", "ideas", 61, 119, () => OpenCollection("Ideas")),
+            ("Skills", "skills", 121, 179, () => OpenCollection("Skills")),
+            ("Work Pulse", "pulse", 181, 239, OpenPulse)
         };
         foreach (var button in buttons) AddWedge(surface, button.Name, button.Icon, button.Start, button.End, button.Click);
         var centerFill = new RadialGradientBrush { GradientOrigin = new Point(.3, .2), RadiusX = .62, RadiusY = .62 };
@@ -222,7 +230,7 @@ internal sealed partial class App : Application
         surface.Children.Add(settings);
         radial.Content = surface;
         PositionRadial(radial);
-        UiMotion.Enter(surface, scale: .89, offset: 2, milliseconds: 220);
+        UiMotion.Enter(surface, scale: .90, offset: 5, milliseconds: 340);
         radial.Show();
         Ui.ExcludeFromCapture(radial);
         radial.Activate();
@@ -240,30 +248,37 @@ internal sealed partial class App : Application
             drawing.ArcTo(Pole(start, 50), new Size(50, 50), 0, false, SweepDirection.Counterclockwise, true, false);
         }
         geometry.Freeze();
-        var wedge = new Shape.Path { Data = geometry, Stroke = Ui.Brush(Ui.Dark ? "#777F86BA" : "#7F9692CD"),
-            StrokeThickness = .85, Fill = Brushes.Transparent, Cursor = Cursors.Hand, Focusable = true };
-        var color = glyph switch
+        var (color, ink) = glyph switch
         {
-            "pulse" => "#00A345", "prompt" => "#4565EC", "ideas" => "#9650FF",
-            "skills" => "#813CF0", _ => "#8649EC"
+            "camera" => ("#1672AC", "#63F3FF"),
+            "video" => ("#8141BA", "#F6A4FF"),
+            "pulse" => ("#087B63", "#79F5C6"),
+            "prompt" => ("#414BC2", "#A7BAFF"),
+            "ideas" => ("#8750B8", "#E3BAFF"),
+            _ => ("#5246B2", "#C5BCFF")
         };
+        var restEdge = Ui.Brush(Ui.Dark ? "#787E98D7" : "#778373AE");
+        var wedge = new Shape.Path { Data = geometry, Stroke = restEdge, StrokeThickness = 1,
+            Fill = GlassStyle.Gradient((Ui.Dark ? "#275E72B7" : "#84FFFFFF", 0), ("#163C327B", 1)),
+            Cursor = Cursors.Hand, Focusable = true };
         var glow = new Shape.Path
         {
             Data = geometry, IsHitTestVisible = false, Opacity = 0,
-            Stroke = Ui.Brush("#F8E5FF"), StrokeThickness = 1.2,
-            Fill = GlassStyle.Gradient(("#57E3D5FF", 0), (color, .78), ("#F2B2A9FF", 1)),
+            Stroke = Ui.Brush(ink), StrokeThickness = 1.5,
+            Fill = GlassStyle.Gradient(("#345783", 0), (color, .7), ("#282758", 1)),
             Effect = GlassStyle.Glow(color, .68, 13, 0)
         };
         System.Windows.Automation.AutomationProperties.SetName(wedge, name.Replace('\n', ' '));
         var label = Ui.Label(name, 14, true);
         label.TextAlignment = TextAlignment.Center;
-        var iconHost = new ContentControl { Content = GlassStyle.Icon(glyph, 30) };
+        var idleInk = Ui.Dark ? Ui.Brush(ink) : Ui.Ink;
+        var iconHost = new ContentControl { Content = GlassStyle.Icon(glyph, 25, idleInk), Margin = new Thickness(0, 0, 0, 4) };
         var display = Ui.Column(iconHost, label);
         display.Width = 92;
         display.IsHitTestVisible = false;
         var shift = new TranslateTransform();
         display.RenderTransform = shift;
-        var position = Pole((start + end) / 2, glyph == "ideas" ? 113 : glyph == "camera" ? 112 : 104);
+        var position = Pole((start + end) / 2, 102);
         Canvas.SetLeft(display, position.X - 46);
         Canvas.SetTop(display, position.Y - (name.Contains('\n') ? 27 : 23));
         surface.Children.Add(wedge);
@@ -272,12 +287,12 @@ internal sealed partial class App : Application
         void Highlight()
         {
             bool active = wedge.IsMouseOver || wedge.IsKeyboardFocused;
-            UiMotion.Fade(glow, active ? 1 : 0, active ? 145 : 175);
-            UiMotion.To(shift, TranslateTransform.YProperty, active && UiMotion.Enabled ? -2 : 0);
-            wedge.Stroke = wedge.IsKeyboardFocused ? Ui.Accent : Ui.Brush(Ui.Dark ? "#777F86BA" : "#7F9692CD");
+            UiMotion.Fade(glow, active ? 1 : 0, active ? 220 : 260);
+            UiMotion.To(shift, TranslateTransform.YProperty, active && UiMotion.Enabled ? -3 : 0, 230);
+            wedge.Stroke = wedge.IsKeyboardFocused ? Ui.Accent : restEdge;
             wedge.StrokeThickness = wedge.IsKeyboardFocused ? 2 : .85;
             label.Foreground = active ? Brushes.White : Ui.Ink;
-            iconHost.Content = GlassStyle.Icon(glyph, 30, label.Foreground);
+            iconHost.Content = GlassStyle.Icon(glyph, 25, active ? Ui.Brush(ink) : idleInk);
         }
         wedge.MouseEnter += (_, _) => Highlight();
         wedge.MouseLeave += (_, _) => Highlight();
@@ -332,79 +347,64 @@ internal sealed partial class App : Application
         var stacked = library.Items("Captures").Where(x => x.Stacked).Reverse().ToArray();
         shelfOffset = Math.Clamp(shelfOffset, 0, Math.Max(0, stacked.Length - 5));
         var cards = stacked.Skip(shelfOffset).Take(5).ToArray();
+        if (cards.Length == 0) return;
         shelf = Ui.Window(topmost: true);
         shelf.Title = "VibeTower capture shelf";
         shelf.ShowActivated = false;
-        shelf.Width = 119;
-        shelf.Height = 45 + cards.Length * 19;
-        var canvas = new Canvas { Background = Brushes.Transparent };
-        var shelfIcon = GlassStyle.Icon("shelf", 13, Ui.Accent);
-        shelfIcon.Margin = new Thickness(6, 0, 5, 0);
-        var target = Ui.Frame(Ui.Row(shelfIcon, Ui.Label(cards.Length > 0 ? "Captures" : "Drop here", 11, true)), radius: 10);
-        target.Opacity = cards.Length > 0 ? .98 : .79;
-        target.Width = 105;
-        target.Height = 23;
-        Canvas.SetTop(target, 18 + cards.Length * 19);
-        Canvas.SetLeft(target, 7);
-        target.MouseLeftButtonUp += (_, _) => OpenCaptureLibrary();
-        target.ToolTip = stacked.Length > 5 ? "Scroll to see older captures" : "Open Capture Library";
-        canvas.MouseWheel += (_, e) =>
+        shelf.Width = 158;
+        shelf.Height = 35 + cards.Length * 59 + 6;
+        var list = Ui.Column();
+        list.Background = Brushes.Transparent;
+        var shelfIcon = GlassStyle.Icon("shelf", 15, Ui.Accent);
+        shelfIcon.Margin = new Thickness(0, 0, 6, 0);
+        var target = Ui.Button("", OpenCaptureLibrary, "Open Capture Library");
+        target.Height = 29;
+        target.Content = Ui.Row(shelfIcon, Ui.Label("Captures", 12, true));
+        target.Margin = new Thickness(4, 2, 4, 4);
+        list.Children.Add(target);
+        list.MouseWheel += (_, e) =>
         {
             int offset = Math.Clamp(shelfOffset + (e.Delta < 0 ? 1 : -1), 0, Math.Max(0, stacked.Length - 5));
             if (offset == shelfOffset) return;
             shelfOffset = offset;
+            e.Handled = true;
             Dispatcher.BeginInvoke(() => RebuildShelf());
         };
-        canvas.Children.Add(target);
 
-        for (int i = cards.Length - 1; i >= 0; i--)
+        for (int i = 0; i < cards.Length; i++)
         {
             var card = cards[i];
             var picture = Thumbnail(card);
-            var thumbnail = new Grid { Children = { picture } };
-            var badge = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(6),
-                Background = Ui.Brush("#D83D2B86"), Margin = new Thickness(4),
-                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
-                Child = GlassStyle.Icon(card.Category == "Video" ? "play" : "image", 13, Brushes.White) };
-            thumbnail.Children.Add(badge);
-            var item = Ui.Frame(thumbnail, radius: 6);
-            item.Width = 94;
-            item.Height = 34;
-            item.ClipToBounds = true;
-            item.Cursor = Cursors.Hand;
-            item.ToolTip = card.Name;
-            Canvas.SetTop(item, i * 19 + 3);
-            Canvas.SetLeft(item, 10 + i * 2);
-            Panel.SetZIndex(item, cards.Length - i);
-            var hit = new Border { Width = 94, Height = i == cards.Length - 1 ? 34 : 19, Background = Brushes.Transparent, Cursor = Cursors.Hand,
-                ToolTip = card.Name };
-            item.VerticalAlignment = VerticalAlignment.Top;
-            Canvas.SetTop(hit, i * 19 + 3);
-            Canvas.SetLeft(hit, 10 + i * 2);
-            var cardLift = new TranslateTransform();
-            item.RenderTransform = cardLift;
-            item.IsHitTestVisible = false;
-            int depth = cards.Length - i;
-            Panel.SetZIndex(hit, 30);
-            hit.MouseEnter += (_, _) =>
+            var pictogram = new Border
             {
-                Panel.SetZIndex(item, 20);
-                UiMotion.To(cardLift, TranslateTransform.YProperty, UiMotion.Enabled ? -6 : 0, 170);
+                Width = 22, Height = 22, CornerRadius = new CornerRadius(6),
+                Background = Ui.Brush("#E421224A"), Margin = new Thickness(6),
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
+                Child = GlassStyle.Icon(card.Category == "Video" ? "play" : "image", 13, Brushes.White)
             };
-            hit.MouseLeave += (_, _) =>
-            {
-                Panel.SetZIndex(item, depth);
-                UiMotion.To(cardLift, TranslateTransform.YProperty, 0, 175);
-            };
-            hit.MouseLeftButtonUp += (_, _) => OpenPreview(card);
-            Ui.Draggable(hit, async () => [await PrepareDrag(card)], item);
-            canvas.Children.Add(item);
-            canvas.Children.Add(hit);
-            if (newCapture && i == 0) UiMotion.Fade(item, 1, 200, .2);
+            var thumbnail = new Grid { ClipToBounds = true, IsHitTestVisible = false, Children = { picture, pictogram } };
+            var preview = Ui.Button("", () => OpenPreview(card), $"Open {card.Name}", tone: PanelTone.Media);
+            preview.Content = thumbnail;
+            preview.Height = 54;
+            preview.Margin = new Thickness(0);
+            preview.Padding = new Thickness(1);
+            preview.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            preview.VerticalContentAlignment = VerticalAlignment.Stretch;
+            Ui.Draggable(preview, async () => [await PrepareDrag(card)]);
+
+            var remove = GlassStyle.IconButton("close", $"Delete {card.Name}", () => DeleteCapture(card, shelf), PanelTone.Media, 28);
+            remove.HorizontalAlignment = HorizontalAlignment.Right;
+            remove.VerticalAlignment = VerticalAlignment.Top;
+            remove.Margin = new Thickness(0, 4, 4, 0);
+            remove.Background = Ui.Brush("#F0361938");
+            remove.BorderBrush = Ui.Brush("#F790B7");
+            var tile = new Grid { Margin = new Thickness(4, 0, 4, 5), Children = { preview, remove } };
+            list.Children.Add(tile);
+            if (newCapture && i == 0) UiMotion.Enter(tile, offset: -5, milliseconds: 300);
         }
 
-        Ui.FileDrop(canvas, StackFiles);
-        shelf.Content = canvas;
+        Ui.FileDrop(list, StackFiles);
+        shelf.Content = list;
         PositionShelf(shelf);
         shelf.Show();
         Ui.ExcludeFromCapture(shelf);
@@ -415,6 +415,40 @@ internal sealed partial class App : Application
         window.Left = launcher.Left + (launcher.Width - window.Width) / 2;
         window.Top = launcher.Top + 61;
         Ui.KeepOnScreen(window, launcher);
+    }
+
+    private Action ShowCaptureDropTarget(Card card, string[] files)
+    {
+        if (!launcher.IsVisible || files.Length != 1) return () => { };
+        var drop = Ui.Window(topmost: true);
+        drop.Title = "Dock capture";
+        drop.ShowActivated = false;
+        drop.Width = 158;
+        drop.Height = 45;
+
+        var caption = GlassStyle.MediaLabel("Drop here", 13, true);
+        var icon = GlassStyle.Icon("shelf", 16, Ui.Brush("#63F3FF"));
+        icon.Margin = new Thickness(0, 0, 7, 0);
+        var content = Ui.Row(icon, caption);
+        content.HorizontalAlignment = HorizontalAlignment.Center;
+        var frame = Ui.Frame(content, radius: 11, tone: PanelTone.Media);
+        frame.Margin = new Thickness(4);
+        frame.BorderThickness = new Thickness(2);
+        frame.BorderBrush = GlassStyle.Gradient(("#63F3FF", 0), ("#AA89FF", .5), ("#F18FFF", 1));
+        frame.Effect = GlassStyle.Glow("#AA89FF", .76, 10, 0);
+        Ui.FileDrop(frame, paths =>
+        {
+            if (paths.Length != 1 || !string.Equals(paths[0], files[0], StringComparison.OrdinalIgnoreCase) ||
+                !library.Items("Captures").Contains(card))
+                return false;
+            Stack(card);
+            return true;
+        });
+        drop.Content = frame;
+        PositionShelf(drop);
+        drop.Show();
+        Ui.ExcludeFromCapture(drop);
+        return drop.Close;
     }
 
     private UIElement Thumbnail(Card card)
@@ -447,8 +481,12 @@ internal sealed partial class App : Application
         card.Stacked = true;
         shelfOffset = 0;
         library.Save("Captures");
-        Dispatcher.BeginInvoke(() => RebuildShelf(newCapture: true));
-        foreach (var window in captureWindows.Where(x => Equals(x.Tag, card)).ToArray()) window.Close();
+        Dispatcher.BeginInvoke(() =>
+        {
+            CloseCapturePreviews(card);
+            RebuildShelf(newCapture: true);
+            CaptureListChanged?.Invoke();
+        });
     }
 
     internal void RenderPreviews(string config, string target)

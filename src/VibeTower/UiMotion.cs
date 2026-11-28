@@ -7,7 +7,19 @@ namespace VibeTower;
 
 internal static class UiMotion
 {
-    public static bool Reduced { get; set; }
+    private static bool reduced;
+    public static event Action? PreferenceChanged;
+
+    public static bool Reduced
+    {
+        get => reduced;
+        set
+        {
+            if (reduced == value) return;
+            reduced = value;
+            PreferenceChanged?.Invoke();
+        }
+    }
     public static bool Enabled => !Reduced && SystemParameters.ClientAreaAnimation;
 
     private static DoubleAnimation Tween(double from, double to, int milliseconds, bool entering = true) =>

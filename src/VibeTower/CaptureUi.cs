@@ -12,6 +12,9 @@ namespace VibeTower;
 
 internal sealed partial class App
 {
+    private Window? captureLibraryWindow;
+    private Action? CaptureListChanged;
+
     private async void Capture(bool video)
     {
         if (selecting || processing || switchingStorage || recorder is not null) return;
@@ -37,6 +40,7 @@ internal sealed partial class App
                 card.OutputQuality = selection.Quality;
                 library.Save("Captures");
                 OpenPreview(card, region.Value);
+                CaptureListChanged?.Invoke();
             }
         }
         catch (Exception error) { Ui.Error(launcher, error); }
@@ -168,6 +172,7 @@ internal sealed partial class App
                     result.OutputQuality = level;
                     library.Save("Captures");
                     OpenPreview(result, region);
+                    CaptureListChanged?.Invoke();
                 }
                 else Ui.Message(controls, "The recording did not contain any frames.");
             }
@@ -301,7 +306,7 @@ internal sealed partial class App
                     if (playing) media.Pause(); else media.Play();
                     playing = !playing;
                 }, PanelTone.Media);
-                var reset = Ui.Button("↺", () => { media.Position = TimeSpan.Zero; }, "Restart video", tone: PanelTone.Media);
+                var reset = GlassStyle.IconButton("reset", "Restart video", () => media.Position = TimeSpan.Zero, PanelTone.Media);
                 media.MediaEnded += (_, _) => { playing = false; media.Position = TimeSpan.Zero; media.Pause(); };
                 media.MediaFailed += (_, e) => status.Text = $"Playback unavailable. {e.ErrorException.Message}";
                 media.Loaded += (_, _) => { media.Play(); media.Pause(); };
@@ -317,7 +322,8 @@ internal sealed partial class App
             {
                 frame.Child = new Image { Source = Encoder.Bitmap(encoder.Source(card)), Stretch = Stretch.Uniform };
             }
-            Ui.Draggable(frame, () => Task.FromResult(prepared is null ? Array.Empty<string>() : new[] { prepared }));
+            Ui.Draggable(frame, () => Task.FromResult(prepared is null ? Array.Empty<string>() : new[] { prepared }),
+                beginDrag: files => ShowCaptureDropTarget(card, files));
         }
 
         if (region is PixelRect pixels && !video)
@@ -328,12 +334,21 @@ internal sealed partial class App
             captureWindows.Add(imageWindow);
             imageWindow.Width = pixels.Width + 6;
             imageWindow.Height = pixels.Height + 6;
-            visual.Margin = new Thickness(1);
-            imageWindow.Content = visual;
+            visual.BorderThickness = new Thickness(0);
+            visual.Effect = null;
+            visual.Background = Brushes.Transparent;
+            visual.CornerRadius = new CornerRadius(0);
+            void SetImageInset()
+            {
+                var dpi = VisualTreeHelper.GetDpi(imageWindow);
+                visual.Margin = new Thickness(3 / dpi.DpiScaleX, 3 / dpi.DpiScaleY, 3 / dpi.DpiScaleX, 3 / dpi.DpiScaleY);
+            }
+            imageWindow.SourceInitialized += (_, _) => SetImageInset();
+            imageWindow.DpiChanged += (_, _) => SetImageInset();
             Populate(visual);
+            imageWindow.Content = new Grid { ClipToBounds = true, Children = { visual, new CaptureNeon() } };
             imageWindow.Closed += (_, _) => { captureWindows.Remove(imageWindow); if (!isClosed) window.Close(); };
             imageWindow.Show();
-            if (UiMotion.Enabled) UiMotion.Flash(visual, milliseconds: 180);
             Ui.Pixels(imageWindow, new PixelRect(pixels.X - 3, pixels.Y - 3, pixels.Width + 6, pixels.Height + 6));
             Ui.ExcludeFromCapture(imageWindow);
             window.Height = 115;
@@ -346,7 +361,17 @@ internal sealed partial class App
             Populate(visual);
             DockPanel.SetDock(toolbar, Dock.Bottom);
             item.Contents.Children.Add(toolbar);
-            item.Contents.Children.Add(visual);
+            if (video) item.Contents.Children.Add(visual);
+            else
+            {
+                visual.Margin = new Thickness(4);
+                visual.BorderThickness = new Thickness(0);
+                visual.Effect = null;
+                item.Contents.Children.Add(new Grid
+                {
+                    Margin = new Thickness(9, 3, 9, 4), Children = { visual, new CaptureNeon(radius: 8) }
+                });
+            }
         }
         item.PlaceNear(launcher);
         window.Show();
@@ -417,12 +442,40 @@ internal sealed partial class App
         }
     }
 
+    private void CloseCapturePreviews(Card card)
+    {
+        foreach (var window in captureWindows.Where(x => Equals(x.Tag, card)).ToArray())
+            if (captureWindows.Contains(window)) window.Close();
+    }
+
+    private void DeleteCapture(Card card, Window? owner)
+    {
+        if (StorageBusy)
+        {
+            Ui.Message(owner, "Wait for capture and file operations to finish.");
+            return;
+        }
+        if (Ui.Message(owner, $"Delete {card.Name} from VibeTower?",
+            buttons: MessageBoxButton.YesNo, image: MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (StorageBusy || !library.Items("Captures").Contains(card)) return;
+        CloseCapturePreviews(card);
+        try { library.Delete("Captures", card); }
+        finally
+        {
+            RebuildShelf();
+            CaptureListChanged?.Invoke();
+        }
+    }
+
     private void OpenCaptureLibrary()
     {
         if (switchingStorage) return;
-        var panel = new PanelWindow("Capture Library", 435, 420);
+        if (captureLibraryWindow is not null) { captureLibraryWindow.Activate(); return; }
+        var panel = new PanelWindow("Capture Library", 470, 430, icon: "shelf");
+        captureLibraryWindow = panel.Window;
+        panel.Window.Closed += (_, _) => { captureLibraryWindow = null; CaptureListChanged = null; };
         var list = Ui.Column();
-        list.Margin = new Thickness(10);
+        list.Margin = new Thickness(11);
         panel.Contents.Children.Add(Ui.Scroll(list));
         void Render()
         {
@@ -431,22 +484,32 @@ internal sealed partial class App
                 list.Children.Add(Ui.Label("Capture something to see it here.", 13));
             foreach (var card in library.Items("Captures").AsEnumerable().Reverse())
             {
-                var name = Ui.Button($"{(card.Category == "Video" ? "▶" : "▧")}  {card.Name}", () => OpenPreview(card));
+                var icon = GlassStyle.Icon(card.Category == "Video" ? "video" : "image", 17, Ui.Accent);
+                icon.Margin = new Thickness(0, 0, 7, 0);
+                var title = Ui.Label(card.Name, 13, true);
+                title.TextWrapping = TextWrapping.NoWrap;
+                title.TextTrimming = TextTrimming.CharacterEllipsis;
+                var caption = new DockPanel { Children = { icon, title } };
+                var name = Ui.Button("", () => OpenPreview(card), $"Open {card.Name}");
+                name.Content = caption;
+                name.HorizontalContentAlignment = HorizontalAlignment.Stretch;
                 Ui.Draggable(name, async () => [await PrepareDrag(card)]);
-                var row = Ui.Row(name,
-                    Ui.Button(card.Stacked ? "Unshelf" : "Shelf", () => { if (switchingStorage) return; card.Stacked = !card.Stacked; library.Save("Captures"); RebuildShelf(); Render(); }),
-                    Ui.Button("Delete", () =>
+                var actions = Ui.Row(
+                    Ui.Button(card.Stacked ? "Unshelf" : "Shelf", () =>
                     {
-                        if (StorageBusy) return;
-                        if (Ui.Message(panel.Window, $"Delete {card.Name} from VibeTower?", buttons: MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-                        foreach (var window in captureWindows.Where(x => Equals(x.Tag, card)).ToArray()) window.Close();
-                        library.Delete("Captures", card);
+                        if (switchingStorage) return;
+                        card.Stacked = !card.Stacked;
+                        library.Save("Captures");
                         RebuildShelf();
                         Render();
-                    }));
+                    }),
+                    GlassStyle.IconButton("close", $"Delete {card.Name}", () => DeleteCapture(card, panel.Window)));
+                DockPanel.SetDock(actions, Dock.Right);
+                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 5), Children = { actions, name } };
                 list.Children.Add(row);
             }
         }
+        CaptureListChanged = Render;
         Render();
         panel.PlaceNear(launcher);
         panel.Window.Show();

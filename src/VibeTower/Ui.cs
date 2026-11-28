@@ -18,29 +18,30 @@ internal static class Ui
 {
     public static bool Dark { get; set; }
     public static Color Tint => Color.FromRgb(146, 96, 247);
-    public static SolidColorBrush Ink => Brush(Dark ? "#F3EEFF" : "#191D41");
-    public static SolidColorBrush Muted => Brush(Dark ? "#CABEE8" : "#4A5276");
-    public static SolidColorBrush Accent => Brush(Dark ? "#AD83FF" : "#6234D6");
+    public static SolidColorBrush Ink => Brush(Dark ? "#F5F3FF" : "#1A1C39");
+    public static SolidColorBrush Muted => Brush(Dark ? "#C7C3DF" : "#4D5273");
+    public static SolidColorBrush Accent => Brush(Dark ? "#AA89FF" : "#6034C5");
     public static SolidColorBrush Brush(string value) => new((Color)ColorConverter.ConvertFromString(value));
     public static Brush Surface => Glass();
     public static string[] Colors => ["", "#8043F3", "#315DF2", "#E478CD", "#3BAD91", "#F5AF68", "#34477F"];
 
     public static Brush Glass(string color = "")
     {
-        Color stop = Brush(Dark ? "#F1212047" : "#F1D9DBF8").Color;
-        if (color.Length > 0)
-        {
-            Color accent = Brush(color).Color;
-            stop = Color.FromArgb(244, Blend(stop.R, accent.R), Blend(stop.G, accent.G), Blend(stop.B, accent.B));
-        }
-        var rim = new LinearGradientBrush { StartPoint = new Point(.11, 0), EndPoint = new Point(.88, 1) };
-        rim.GradientStops.Add(new(Brush(Dark ? "#F0393B70" : "#FAF9FBFF").Color, 0));
-        rim.GradientStops.Add(new(Brush(Dark ? "#ED29264F" : "#EAE8E5FC").Color, .47));
-        rim.GradientStops.Add(new(stop, 1));
-        return rim;
+        if (color.Length == 0)
+            return GlassStyle.Gradient((Dark ? "#242849" : "#FAFAFF", 0),
+                (Dark ? "#171936" : "#F0EEFC", .55), (Dark ? "#211938" : "#E2DEFA", 1));
+
+        Color accent = Brush(color).Color;
+        Color baseColor = Brush(Dark ? "#111229" : "#FFFFFF").Color;
+        return new LinearGradientBrush(
+            Mix(baseColor, accent, Dark ? .36 : .32),
+            Mix(baseColor, accent, Dark ? .55 : .58), 110);
     }
 
-    private static byte Blend(byte a, byte b) => (byte)((a * 4 + b) / 5);
+    private static Color Mix(Color surface, Color accent, double weight) => Color.FromRgb(
+        (byte)(surface.R * (1 - weight) + accent.R * weight),
+        (byte)(surface.G * (1 - weight) + accent.G * weight),
+        (byte)(surface.B * (1 - weight) + accent.B * weight));
 
     public static Window Window(bool topmost = false)
     {
@@ -280,7 +281,8 @@ internal static class Ui
         };
     }
 
-    public static void Draggable(FrameworkElement element, Func<Task<string[]>> files, UIElement? feedback = null)
+    public static void Draggable(FrameworkElement element, Func<Task<string[]>> files, UIElement? feedback = null,
+        Func<string[], Action>? beginDrag = null)
     {
         var visual = feedback ?? element;
         Point? start = null;
@@ -297,17 +299,24 @@ internal static class Ui
             busy = true;
             e.Handled = true;
             double rest = visual.Opacity;
+            Action? endDrag = null;
             try
             {
                 string[] output = await files();
                 if (output.Length > 0 && Mouse.LeftButton == MouseButtonState.Pressed)
                 {
+                    endDrag = beginDrag?.Invoke(output);
                     if (UiMotion.Enabled) UiMotion.Fade(visual, rest * .74, 105);
                     DragDrop.DoDragDrop(element, new DataObject(DataFormats.FileDrop, output), DragDropEffects.Copy);
                 }
             }
             catch (Exception error) { Error(System.Windows.Window.GetWindow(element), error); }
-            finally { busy = false; UiMotion.Fade(visual, rest, 155); }
+            finally
+            {
+                endDrag?.Invoke();
+                busy = false;
+                UiMotion.Fade(visual, rest, 155);
+            }
         };
     }
 
@@ -353,6 +362,9 @@ internal static class Ui
 internal sealed class PanelWindow
 {
     private readonly Border frame;
+    private readonly Border titleBar;
+    private readonly PanelTone tone;
+    private readonly Brush defaultHeading;
     private readonly DockPanel contents = new();
     public Window Window { get; }
     public DockPanel Contents => contents;
@@ -361,13 +373,15 @@ internal sealed class PanelWindow
         string color = "", bool topmost = false, string? icon = null, PanelTone tone = PanelTone.Library,
         Action? headerAction = null, string? headerLabel = null, Brush? headline = null, bool showCaption = true)
     {
+        this.tone = tone;
+        defaultHeading = headline ?? GlassStyle.Heading(tone);
         Window = Ui.Window(topmost);
         Window.Title = title;
         Window.Width = width;
         Window.Height = height;
         Window.MinWidth = Math.Min(330, width);
         Window.MinHeight = Math.Min(260, height);
-        var header = new DockPanel { Margin = new Thickness(10, 4, 8, 4), LastChildFill = true, MinHeight = 33 };
+        var header = new DockPanel { Margin = new Thickness(10, 4, 8, 4), LastChildFill = true, MinHeight = tone == PanelTone.Media ? 34 : 39 };
         var buttons = Ui.Row();
         if (headerAction is not null && headerLabel is not null)
         {
@@ -395,14 +409,16 @@ internal sealed class PanelWindow
             var iconColor = headline is not null ? Brushes.White : tone == PanelTone.Pulse ? Ui.Brush("#12B944")
                 : icon == "ideas" ? Ui.Accent : tone == PanelTone.Alarm ? Ui.Brush("#EF3055") : caption.Foreground;
             var badge = new Border { Width = 28, Height = 28, Margin = new Thickness(0, 0, 5, 0),
-                CornerRadius = new CornerRadius(10), Child = GlassStyle.Icon(icon, 19, iconColor) };
+                CornerRadius = new CornerRadius(8), Background = Ui.Brush(Ui.Dark || tone == PanelTone.Media
+                    ? "#29AA89FF" : "#176034C5"), Child = GlassStyle.Icon(icon, 17, iconColor) };
             captionRow.Children.Add(badge);
         }
         if (showCaption) captionRow.Children.Add(caption);
         header.Children.Add(captionRow);
         captionRow.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) Window.DragMove(); };
-        var titleBar = new Border { Child = header, CornerRadius = new CornerRadius(19, 19, 5, 5),
-            Background = headline ?? GlassStyle.Heading(tone) };
+        titleBar = new Border { Child = header, CornerRadius = new CornerRadius(18, 18, 0, 0),
+            Background = defaultHeading, BorderBrush = Ui.Brush(Ui.Dark || tone == PanelTone.Media
+                ? "#477971AF" : "#CFC8EA"), BorderThickness = new Thickness(0, 0, 0, 1) };
         DockPanel.SetDock(titleBar, Dock.Top);
         contents.Children.Add(titleBar);
 
@@ -424,13 +440,15 @@ internal sealed class PanelWindow
         frame = Ui.Frame(body, color, 20, tone);
         frame.Margin = new Thickness(9);
         Window.Content = frame;
-        Window.ContentRendered += (_, _) => UiMotion.Enter(frame);
+        Window.ContentRendered += (_, _) => UiMotion.Enter(frame, offset: 8, milliseconds: 320);
+        if (color.Length > 0) Tint(color);
     }
 
     public void Tint(string color)
     {
         frame.Background = Ui.Glass(color);
-        if (Window.IsVisible && UiMotion.Enabled) UiMotion.Flash(frame, milliseconds: 175);
+        frame.BorderBrush = color.Length == 0 ? GlassStyle.Rim(tone) : Ui.Brush(color);
+        titleBar.Background = color.Length == 0 ? defaultHeading : Brushes.Transparent;
     }
 
     public void PlaceNear(Window? launcher, double offset = 0)

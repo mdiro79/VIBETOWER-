@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 
 namespace VibeTower;
@@ -61,14 +62,64 @@ internal sealed class QualityPicker : StackPanel
     }
 }
 
-internal sealed class RegionOutline : FrameworkElement
+internal sealed class CaptureNeon : FrameworkElement
 {
-    private static readonly Brush Tint = Ui.Brush("#269F81FF");
-    private static readonly Pen CornerEdge = MakePen("#A47DFF", 1.5);
-    private static readonly Brush Corner = Ui.Brush("#FFF1DAFF");
-    private static readonly Pen Halo = MakePen("#449461F9", 8);
-    private static readonly Pen Edge = MakePen("#FBF0FFFF", 1.8, dash: true);
+    private readonly Pen edge;
+    private readonly Pen halo;
+    private readonly Pen highlight = new(Ui.Brush("#BFFFFFFF"), .65);
+    private readonly bool selection;
+    private readonly double radius;
     private Rect region;
+
+    public CaptureNeon(bool selection = false, double radius = 0)
+    {
+        this.selection = selection;
+        this.radius = radius;
+        IsHitTestVisible = false;
+        var sweep = new RotateTransform(0, .5, .5);
+        var colors = new LinearGradientBrush
+        {
+            StartPoint = new Point(0, .15), EndPoint = new Point(1, .85), RelativeTransform = sweep,
+            GradientStops = new GradientStopCollection
+            {
+                new(Ui.Brush("#63F3FF").Color, 0),
+                new(Ui.Brush("#786DFF").Color, .36),
+                new(Ui.Brush("#F18FFF").Color, .68),
+                new(Ui.Brush("#FFE4FA").Color, 1)
+            }
+        };
+        edge = new Pen(colors, selection ? 2.4 : 2);
+        var soft = colors.Clone();
+        soft.Opacity = .28;
+        soft.RelativeTransform = sweep;
+        halo = new Pen(soft, selection ? 9 : 6);
+        void Motion()
+        {
+            var animation = IsVisible && IsLoaded && UiMotion.Enabled
+                ? new DoubleAnimation(0, 360, TimeSpan.FromSeconds(5.5)) { RepeatBehavior = RepeatBehavior.Forever }
+                : null;
+            sweep.BeginAnimation(RotateTransform.AngleProperty, animation);
+        }
+
+        Loaded += (_, _) =>
+        {
+            UiMotion.PreferenceChanged += Motion;
+            SystemParameters.StaticPropertyChanged += SystemAnimationChanged;
+            Motion();
+        };
+        Unloaded += (_, _) =>
+        {
+            UiMotion.PreferenceChanged -= Motion;
+            SystemParameters.StaticPropertyChanged -= SystemAnimationChanged;
+            sweep.BeginAnimation(RotateTransform.AngleProperty, null);
+        };
+        IsVisibleChanged += (_, _) => Motion();
+        void SystemAnimationChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == nameof(SystemParameters.ClientAreaAnimation))
+                Dispatcher.BeginInvoke(Motion);
+        }
+    }
 
     public void Update(Rect bounds)
     {
@@ -78,20 +129,10 @@ internal sealed class RegionOutline : FrameworkElement
 
     protected override void OnRender(DrawingContext drawing)
     {
-        if (region.Width < 1 || region.Height < 1) return;
-        drawing.DrawRectangle(Tint, Halo, region);
-        drawing.DrawRectangle(null, Edge, region);
-        drawing.DrawEllipse(Corner, CornerEdge, region.TopLeft, 5, 5);
-        drawing.DrawEllipse(Corner, CornerEdge, region.TopRight, 5, 5);
-        drawing.DrawEllipse(Corner, CornerEdge, region.BottomLeft, 5, 5);
-        drawing.DrawEllipse(Corner, CornerEdge, region.BottomRight, 5, 5);
-    }
-
-    private static Pen MakePen(string color, double width, bool dash = false)
-    {
-        var pen = new Pen(Ui.Brush(color), width);
-        if (dash) pen.DashStyle = new DashStyle([2.6, 2.2], 0);
-        pen.Freeze();
-        return pen;
+        var bounds = selection ? region : new Rect(1.5, 1.5, Math.Max(0, ActualWidth - 3), Math.Max(0, ActualHeight - 3));
+        if (bounds.Width < 2 || bounds.Height < 2) return;
+        drawing.DrawRoundedRectangle(null, halo, bounds, radius, radius);
+        drawing.DrawRoundedRectangle(null, edge, bounds, radius, radius);
+        drawing.DrawRoundedRectangle(null, highlight, bounds, radius, radius);
     }
 }

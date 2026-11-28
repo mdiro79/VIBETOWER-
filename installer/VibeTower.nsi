@@ -16,6 +16,7 @@ SetCompressor /SOLID lzma
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
 !define MUI_WELCOMEPAGE_TEXT "Install VibeTower for this Windows account. Screen recording and format conversion are included. Setup works offline.$\r$\n$\r$\nVibeTower stores your personal library separately."
 !insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -58,6 +59,10 @@ Section "VibeTower" product
     WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\VibeTower" "NoRepair" 1
 SectionEnd
 
+Section "Create a desktop shortcut" desktopShortcut
+    CreateShortcut "$DESKTOP\VibeTower.lnk" "$INSTDIR\app\VibeTower.exe"
+SectionEnd
+
 Function un.onInit
     System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\VibeTower.App") p .r0'
     StrCmp $0 0 notRunning
@@ -68,6 +73,7 @@ notRunning:
 FunctionEnd
 
 Section "Uninstall"
+    Delete "$DESKTOP\VibeTower.lnk"
     Delete "$SMPROGRAMS\VibeTower\VibeTower.lnk"
     RMDir "$SMPROGRAMS\VibeTower"
     DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\VibeTower"

@@ -10,9 +10,9 @@ internal sealed class Selection
 {
     private readonly Window window = Ui.Window(topmost: true);
     private readonly Canvas canvas = new() { Background = new SolidColorBrush(Color.FromArgb(53, 19, 8, 44)), Cursor = Cursors.Cross };
-    private readonly RegionOutline border = new()
+    private readonly CaptureNeon border = new(selection: true)
     {
-        Visibility = Visibility.Hidden, IsHitTestVisible = false
+        Visibility = Visibility.Hidden
     };
     private readonly TaskCompletionSource<PixelRect?> completion = new();
     private System.Windows.Point? start;

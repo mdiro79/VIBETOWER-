@@ -16,7 +16,7 @@ internal sealed partial class App
     private void OpenSettings()
     {
         if (settingsWindow is not null) { settingsWindow.Activate(); return; }
-        var panel = new PanelWindow("Settings", 560, 663);
+        var panel = new PanelWindow("Settings", 560, 663, icon: "settings");
         settingsWindow = panel.Window;
         settingsWindow.Closed += (_, _) => settingsWindow = null;
         panel.PlaceNear(launcher);
@@ -49,7 +49,7 @@ internal sealed partial class App
             library.Settings.ReduceMotion = value;
             UiMotion.Reduced = value;
         });
-        body.Children.Add(Ui.Row(Ui.Label("Theme", 14, true), appearance, reduceMotion));
+        AddGroup("Appearance", Ui.Row(Ui.Label("Theme", 13), appearance, reduceMotion));
 
         var location = Ui.Label(library.Settings.Folder, 12);
         var storageButtons = Ui.Row(Ui.Button("Open folder", () =>
@@ -58,9 +58,10 @@ internal sealed partial class App
         }));
         var choose = Ui.Button("Change folder…", () => { }, "Choose a library folder", true);
         storageButtons.Children.Add(choose);
-        AddGroup("Library location", location, storageButtons);
         var description = Ui.Label("Choose an empty folder. VibeTower copies your library there and keeps the previous folder as a backup.", 11);
-        body.Children.Add(description);
+        description.Foreground = Ui.Muted;
+        description.Margin = new Thickness(0, 4, 0, 0);
+        AddGroup("Library location", location, storageButtons, description);
 
         var mic = Toggle("Microphone", library.Settings.Microphone, value => library.Settings.Microphone = value);
         var audio = Toggle("System audio", library.Settings.SystemAudio, value => library.Settings.SystemAudio = value);
@@ -72,7 +73,13 @@ internal sealed partial class App
             library.Settings.RecordingLevel = int.Parse((string)quality.SelectedItem, CultureInfo.InvariantCulture);
             library.SaveSettings();
         });
-        AddGroup("New recordings", Ui.Row(Ui.Label("Capture quality"), quality, cursor, audio, mic));
+        var recordingOptions = new WrapPanel
+        {
+            Children = { Ui.Row(Ui.Label("Capture quality"), quality), cursor, audio, mic }
+        };
+        foreach (CheckBox option in new[] { cursor, audio, mic })
+            option.MinHeight = 26;
+        AddGroup("New recordings", recordingOptions);
 
         var memory = Ui.Label("", 12);
         var usages = new Dictionary<string, TextBlock>();
@@ -184,10 +191,17 @@ internal sealed partial class App
 
         void AddGroup(string title, params UIElement[] items)
         {
-            var label = Ui.Label(title, 15, true);
-            label.Margin = new Thickness(0, 11, 0, 3);
-            body.Children.Add(label);
-            foreach (var item in items) body.Children.Add(item);
+            var label = Ui.Label(title, 14, true);
+            label.Margin = new Thickness(0, 0, 0, 5);
+            var section = Ui.Column(label);
+            foreach (var item in items) section.Children.Add(item);
+            body.Children.Add(new Border
+            {
+                Child = section, Padding = new Thickness(11, 8, 11, 8), Margin = new Thickness(0, 5, 0, 4),
+                Background = Ui.Brush(Ui.Dark ? "#77282C54" : "#A2FFFFFF"),
+                BorderBrush = Ui.Brush(Ui.Dark ? "#575C8C" : "#D7D1EC"),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11)
+            });
         }
 
         void AddStorageRow(string section, UIElement usage, UIElement limit, int row)

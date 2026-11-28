@@ -61,6 +61,12 @@ jobs:
           if (!(Test-Path (Join-Path $installed 'ffmpeg.exe'))) {
             throw 'The installed media engine is missing.'
           }
+          $shortcut = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'VibeTower.lnk'
+          if (!(Test-Path $shortcut)) { throw 'The desktop shortcut is missing.' }
+          $shell = New-Object -ComObject WScript.Shell
+          if ($shell.CreateShortcut($shortcut).TargetPath -ne (Join-Path $installed 'VibeTower.exe')) {
+            throw 'The desktop shortcut does not open the installed app.'
+          }
       - name: Check WPF and storage
         shell: pwsh
         run: |

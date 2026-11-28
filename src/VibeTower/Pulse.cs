@@ -29,7 +29,12 @@ internal sealed partial class App
         pulseWindow.Closed += (_, _) => { pulseWindow = null; refreshJobs = null; jobReadings.Clear(); };
         jobs.Margin = new Thickness(11, 5, 11, 4);
         var fields = new DockPanel { Margin = new Thickness(10, 5, 10, 10) };
-        var start = PulseButton("▶  Start", () => AddJob(true), green: true);
+        var start = PulseButton("Start", () => AddJob(true), green: true);
+        var play = GlassStyle.Icon("play", 14, Brushes.White);
+        play.Margin = new Thickness(0, 0, 5, 0);
+        var startLabel = Ui.Label("Start", 13, true);
+        startLabel.Foreground = Brushes.White;
+        start.Content = Ui.Row(play, startLabel);
         var durationBox = Ui.Column(Ui.Label("Custom Time", 11, true), duration);
         durationBox.Margin = new Thickness(7, 0, 6, 0);
         DockPanel.SetDock(start, Dock.Right);
@@ -86,14 +91,14 @@ internal sealed partial class App
                     job.Alarm ? "Show alarm" : running ? "Pause timer" : job.RemainingSeconds > 0 ? "Resume timer" : "Start timer",
                     () => { TogglePulse(job); if (job.Due is not null) ShowPulseTimer(job); }, PanelTone.Pulse);
                 var stop = GlassStyle.IconButton("stop", "Reset timer", () => ResetPulse(job), PanelTone.Pulse);
-                var more = Ui.Button("…", () => EditPulse(job, panel.Window), "Edit or remove job");
+                var more = GlassStyle.IconButton("more", "Edit or remove job", () => EditPulse(job, panel.Window), PanelTone.Pulse);
                 var actions = Ui.Row(reading, run, stop, more);
                 var row = new DockPanel { Children = { indicator, actions, open } };
                 DockPanel.SetDock(indicator, Dock.Left);
                 DockPanel.SetDock(actions, Dock.Right);
                 var tile = Ui.Frame(row, radius: 11, tone: PanelTone.Pulse);
                 tile.Background = Ui.Dark
-                    ? GlassStyle.Gradient(("#483C6C", 0), (job.Alarm ? "#663453" : "#27294E", 1))
+                    ? GlassStyle.Gradient(("#213943", 0), (job.Alarm ? "#62304A" : "#182936", 1))
                     : GlassStyle.Gradient(("#FCFFFFFF", 0), (job.Alarm ? "#FFF1F4" : running ? "#EEFFF8" : "#F2F3FA", 1));
                 tile.BorderBrush = color;
                 tile.BorderThickness = new Thickness(3, 1, 1, 1);
@@ -136,8 +141,8 @@ internal sealed partial class App
     }
 
     private static Brush PulseFill(bool green) => green
-        ? GlassStyle.Gradient(("#31F36B", 0), ("#0DC64D", .35), ("#006C40", .84), ("#004938", 1))
-        : GlassStyle.Gradient(("#FF7588", 0), ("#FF2B4D", .33), ("#C90726", 1));
+        ? GlassStyle.Gradient(("#137358", 0), ("#08533E", .66), ("#073F35", 1))
+        : GlassStyle.Gradient(("#BE2D50", 0), ("#9F1741", .45), ("#78233F", 1));
 
     private static Button PulseButton(string label, Action action, bool green)
     {
@@ -194,7 +199,7 @@ internal sealed partial class App
 
     private void EditPulse(Card job, Window parent)
     {
-        var panel = new PanelWindow("Edit job", 340, 245, resize: false);
+        var panel = new PanelWindow("Edit job", 340, 245, resize: false, icon: "pulse", tone: PanelTone.Pulse);
         panel.Window.Owner = parent;
         var name = Ui.Text(job.Name, "Job name");
         var duration = Ui.Text(Ui.Time(TimeSpan.FromSeconds(job.DurationSeconds)), "Minutes or hh:mm:ss");
