@@ -26,13 +26,13 @@
 
 ## Build from source
 
-With the .NET 8 SDK from the repository root:
+Run this from the repository root with the .NET 8 SDK installed.
 
 ```powershell
 dotnet publish src/VibeTower -c Release -r win-x64 --self-contained -p:DebugType=None -o artifacts/app
 ```
 
-To build the setup executable, install NSIS 3 and run:
+Install NSIS 3, then build the setup executable with these commands.
 
 ```powershell
 $publish = (Resolve-Path artifacts/app).Path

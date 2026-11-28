@@ -10,13 +10,14 @@ internal sealed partial class App
 {
     private bool switchingStorage;
     private bool installingEngine;
+    private Task? settingsUsage;
     private readonly Dictionary<Window, Action> regenerateFiles = new();
     private bool StorageBusy => selecting || processing || recorder is not null || pendingExports > 0 || IsImporting || switchingStorage;
 
     private void OpenSettings()
     {
         if (settingsWindow is not null) { settingsWindow.Activate(); return; }
-        var panel = new PanelWindow("Settings", 560, 575);
+        var panel = new PanelWindow("Settings", 560, 663);
         settingsWindow = panel.Window;
         settingsWindow.Closed += (_, _) => settingsWindow = null;
         panel.PlaceNear(launcher);
@@ -180,7 +181,7 @@ internal sealed partial class App
             await ReadUsage();
         };
         panel.Window.Show();
-        _ = ReadUsage();
+        settingsUsage = ReadUsage();
 
         async Task ReadUsage()
         {

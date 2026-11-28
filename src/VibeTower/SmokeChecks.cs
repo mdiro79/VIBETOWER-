@@ -17,7 +17,7 @@ internal static class SmokeChecks
             panel.Window.UpdateLayout();
             panel.Window.Close();
             if (Environment.GetEnvironmentVariable("VIBETOWER_SETTINGS_PREVIEW") is { Length: > 0 } preview)
-                wpf.RenderSettingsPreview(Path.Combine(workspace.FullName, "preview"), preview);
+                wpf.RenderPreviews(Path.Combine(workspace.FullName, "preview"), preview);
             wpf.Shutdown();
             Storage(workspace.FullName).GetAwaiter().GetResult();
             File.WriteAllText(log, "PASS: WPF window, storage recovery, file attachments, and library relocation.");

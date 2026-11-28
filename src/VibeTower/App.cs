@@ -90,7 +90,7 @@ internal sealed partial class App : Application
         menu.Items.Add("Show launcher", null, (_, _) => Dispatcher.Invoke(() => { launcher.Show(); launcher.Activate(); RebuildShelf(); }));
         menu.Items.Add("Settings", null, (_, _) => Dispatcher.Invoke(OpenSettings));
         menu.Items.Add("Capture library", null, (_, _) => Dispatcher.Invoke(OpenCaptureLibrary));
-        menu.Items.Add("Exit VibeTower", null, async (_, _) => await Dispatcher.InvokeAsync(async () => await Quit()));
+        menu.Items.Add("Exit VibeTower", null, async (_, _) => await Dispatcher.InvokeAsync(Quit).Task.Unwrap());
         tray = new Forms.NotifyIcon
         {
             Icon = Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
@@ -370,24 +370,40 @@ internal sealed partial class App : Application
         foreach (var window in captureWindows.Where(x => Equals(x.Tag, card)).ToArray()) window.Close();
     }
 
-    internal void RenderSettingsPreview(string config, string target)
+    internal void RenderPreviews(string config, string target)
     {
         library = new Library(config);
         encoder = new Encoder(library);
         Ui.Dark = false;
         SetupLauncher();
+        string folder = Path.GetDirectoryName(target)!;
+        Directory.CreateDirectory(folder);
+        ToggleRadial();
+        SavePreview(radial!, Path.Combine(folder, "menu.png"));
+        CloseRadial();
         OpenSettings();
+        if (settingsUsage is { IsCompleted: false } reading)
+        {
+            var frame = new DispatcherFrame();
+            _ = reading.ContinueWith(_ => Dispatcher.Invoke(() => frame.Continue = false), TaskScheduler.Default);
+            Dispatcher.PushFrame(frame);
+        }
         var window = settingsWindow!;
-        window.UpdateLayout();
-        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)window.ActualWidth,
-            (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render((Visual)window.Content);
-        var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
-        png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        using (var file = File.Create(target)) png.Save(file);
+        SavePreview(window, target);
         window.Close();
         launcher.Close();
+
+        static void SavePreview(Window window, string name)
+        {
+            window.UpdateLayout();
+            var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)window.ActualWidth,
+                (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render((Visual)window.Content);
+            var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+            using var file = File.Create(name);
+            png.Save(file);
+        }
     }
 
     private async Task Quit()

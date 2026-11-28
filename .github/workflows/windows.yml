@@ -35,7 +35,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: VibeTower-settings-preview
-          path: artifacts/docs/settings.png
+          path: artifacts/docs/*.png
       - name: Build installer
         id: installer
         shell: pwsh
