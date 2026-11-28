@@ -94,7 +94,7 @@ internal sealed class CollectionWindow
         var add = Ui.Button($"+  Add {Kind}", () => AddItem(), primary: true);
         DockPanel.SetDock(add, Dock.Right);
         toolbar.Children.Add(add);
-        toolbar.Children.Add(search);
+        toolbar.Children.Add(Ui.Search(search, $"Search {Section.ToLowerInvariant()}"));
         DockPanel.SetDock(toolbar, Dock.Top);
         panel.Contents.Children.Add(toolbar);
         main = new Grid { Margin = new Thickness(9, 0, 9, 2) };

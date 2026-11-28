@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Media;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using Shape = System.Windows.Shapes;
 using System.Windows.Threading;
 
 namespace VibeTower;
@@ -9,7 +11,7 @@ namespace VibeTower;
 internal sealed partial class App
 {
     private Action? refreshJobs;
-    private readonly Dictionary<string, TextBlock> countdowns = new();
+    private readonly Dictionary<string, (TextBlock Text, Shape.Path Progress)> countdowns = new();
 
     private void OpenPulse()
     {
@@ -62,7 +64,19 @@ internal sealed partial class App
                 var row = new DockPanel { LastChildFill = true };
                 var status = Ui.Label(Reading(job), 22, true);
                 status.Foreground = Ui.Brush(job.Alarm ? "#D74273" : Ui.Dark ? "#84E9CC" : "#16785E");
-                countdowns[job.Id] = status;
+                var dial = new Grid { Width = 42, Height = 42, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+                var dialColor = status.Foreground;
+                var track = new Shape.Ellipse { Margin = new Thickness(3), Stroke = dialColor, StrokeThickness = 3, Opacity = .2 };
+                var progress = new Shape.Path { Stroke = dialColor, StrokeThickness = 3,
+                    StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+                var pulseIcon = Ui.Symbol("\uE916", 13);
+                pulseIcon.Foreground = dialColor;
+                pulseIcon.VerticalAlignment = VerticalAlignment.Center;
+                dial.Children.Add(track);
+                dial.Children.Add(progress);
+                dial.Children.Add(pulseIcon);
+                countdowns[job.Id] = (status, progress);
+                UpdateDial(job, progress);
                 var start = Ui.Button(job.Alarm ? "Alarm" : job.Due is not null ? "Pause" : job.RemainingSeconds > 0 ? "Resume" : "Start", () =>
                 {
                     if (job.Alarm) ShowAlarm(job);
@@ -89,6 +103,8 @@ internal sealed partial class App
                 var buttons = Ui.Row(start, stop, more);
                 DockPanel.SetDock(buttons, Dock.Right);
                 row.Children.Add(buttons);
+                DockPanel.SetDock(dial, Dock.Left);
+                row.Children.Add(dial);
                 row.Children.Add(Ui.Column(Ui.Label(job.Name, 14, true), status));
                 var tile = Ui.Frame(row, job.Alarm ? "#F396AF" : "#65C8A7", 11);
                 tile.Margin = new Thickness(1, 4, 1, 4);
@@ -185,8 +201,15 @@ internal sealed partial class App
                 job.Alarm = true;
                 changed = true;
             }
-            if (countdowns.TryGetValue(job.Id, out var countdown) && countdown.Text != Reading(job))
-                countdown.Text = Reading(job);
+            if (countdowns.TryGetValue(job.Id, out var countdown))
+            {
+                var reading = Reading(job);
+                if (countdown.Text.Text != reading)
+                {
+                    countdown.Text.Text = reading;
+                    UpdateDial(job, countdown.Progress);
+                }
+            }
         }
         if (changed)
         {
@@ -201,12 +224,33 @@ internal sealed partial class App
         }
     }
 
+    private static void UpdateDial(Card job, Shape.Path path)
+    {
+        var remaining = job.Alarm ? 0 : job.Due is { } due ? (due - DateTimeOffset.UtcNow).TotalSeconds
+            : job.RemainingSeconds > 0 ? job.RemainingSeconds : job.DurationSeconds;
+        var fraction = Math.Clamp(remaining / Math.Max(1, job.DurationSeconds), 0, 1);
+        if (fraction <= 0) { path.Data = null; return; }
+        var angle = Math.Min(fraction, .999) * Math.PI * 2;
+        var endpoint = new Point(21 + 18 * Math.Sin(angle), 21 - 18 * Math.Cos(angle));
+        var arc = new StreamGeometry();
+        using (var context = arc.Open())
+        {
+            context.BeginFigure(new Point(21, 3), false, false);
+            context.ArcTo(endpoint, new Size(18, 18), 0, fraction > .5, SweepDirection.Clockwise, true, false);
+        }
+        arc.Freeze();
+        path.Data = arc;
+    }
+
     private void ShowAlarm(Card job)
     {
         if (alarms.TryGetValue(job.Id, out var existing)) { existing.Activate(); return; }
         var panel = new PanelWindow("Work Pulse", 318, 218, resize: false, color: "#E9789A", topmost: true);
         var alert = Ui.Label("Time’s up!", 26, true);
-        var body = Ui.Column(alert, Ui.Label(job.Name, 15), Ui.Button("✓  I did it", () =>
+        var bell = Ui.Symbol("\uEA8F", 22);
+        bell.Foreground = Ui.Brush(Ui.Dark ? "#FFAFCA" : "#9E2451");
+        panel.Window.ContentRendered += (_, _) => UiMotion.Flash(bell, milliseconds: 350);
+        var body = Ui.Column(Ui.Row(bell, Ui.Label("  "), alert), Ui.Label(job.Name, 15), Ui.Button("✓  I did it", () =>
         {
             StartPulse(job, job.DurationSeconds);
             panel.Window.Close();

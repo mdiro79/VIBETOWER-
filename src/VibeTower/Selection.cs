@@ -2,8 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
-using System.Windows.Shapes;
 using PixelRect = System.Drawing.Rectangle;
 
 namespace VibeTower;
@@ -12,13 +10,9 @@ internal sealed class Selection
 {
     private readonly Window window = Ui.Window(topmost: true);
     private readonly Canvas canvas = new() { Background = new SolidColorBrush(Color.FromArgb(53, 19, 8, 44)), Cursor = Cursors.Cross };
-    private readonly Rectangle border = new()
+    private readonly RegionOutline border = new()
     {
-        Stroke = Ui.Brush("#F3D7FF"), StrokeThickness = 2, Fill = Ui.Brush("#26935EFF"),
-        StrokeDashArray = new DoubleCollection([4, 2]),
-        Effect = new DropShadowEffect { BlurRadius = 15, Color = Ui.Tint, ShadowDepth = 0, Opacity = .95 },
-        Visibility = Visibility.Hidden,
-        IsHitTestVisible = false
+        Visibility = Visibility.Hidden, IsHitTestVisible = false
     };
     private readonly TaskCompletionSource<PixelRect?> completion = new();
     private System.Windows.Point? start;
@@ -34,6 +28,11 @@ internal sealed class Selection
         window.Left = screen.Left;
         window.Top = screen.Top;
         canvas.Children.Add(border);
+        canvas.SizeChanged += (_, e) =>
+        {
+            border.Width = e.NewSize.Width;
+            border.Height = e.NewSize.Height;
+        };
         var hint = Ui.Frame(Ui.Label(video ? "Drag to record  ·  Esc to cancel" : "Drag to capture  ·  Esc to cancel", 14, true));
         hint.Padding = new Thickness(14, 7, 14, 7);
         hint.IsHitTestVisible = false;
@@ -43,16 +42,22 @@ internal sealed class Selection
 
         window.KeyDown += (_, e) => { if (e.Key == Key.Escape) window.Close(); };
         window.Closed += (_, _) => completion.TrySetResult(selected);
-        canvas.MouseLeftButtonDown += (_, e) => { start = e.GetPosition(canvas); canvas.CaptureMouse(); };
+        canvas.MouseLeftButtonDown += (_, e) =>
+        {
+            start = e.GetPosition(canvas);
+            canvas.CaptureMouse();
+        };
         canvas.MouseMove += (_, e) =>
         {
             if (start is not System.Windows.Point from) return;
             var rect = new Rect(from, Clamp(e.GetPosition(canvas)));
-            Canvas.SetLeft(border, rect.Left);
-            Canvas.SetTop(border, rect.Top);
-            border.Width = rect.Width;
-            border.Height = rect.Height;
-            border.Visibility = Visibility.Visible;
+            if (rect.Width < 1 || rect.Height < 1) return;
+            border.Update(rect);
+            if (border.Visibility != Visibility.Visible)
+            {
+                border.Visibility = Visibility.Visible;
+                UiMotion.Fade(border, 1, 115, .35);
+            }
         };
         canvas.MouseLeftButtonUp += (_, e) =>
         {
@@ -69,6 +74,7 @@ internal sealed class Selection
                 (int)Math.Round(pixels.Width), (int)Math.Round(pixels.Height));
             window.Close();
         };
+        UiMotion.Enter(hint, scale: 1, offset: -6);
         window.Show();
         Ui.Pixels(window, screen);
         window.Activate();

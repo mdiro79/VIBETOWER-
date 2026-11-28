@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Documents;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
@@ -26,8 +27,8 @@ internal static class Ui
 
     public static Brush Glass(string color = "")
     {
-        Color start = (Color)ColorConverter.ConvertFromString(Dark ? "#F2292148" : "#F5FBF7FF");
-        Color stop = (Color)ColorConverter.ConvertFromString(Dark ? "#F0181432" : "#F0D9D2FA");
+        Color start = (Color)ColorConverter.ConvertFromString(Dark ? "#EB292651" : "#F7FCF9FF");
+        Color stop = (Color)ColorConverter.ConvertFromString(Dark ? "#EB15132C" : "#DBD9D6FC");
         if (!string.IsNullOrEmpty(color))
         {
             var accent = (Color)ColorConverter.ConvertFromString(color);
@@ -56,7 +57,7 @@ internal static class Ui
         {
             Child = child, CornerRadius = new CornerRadius(radius), BorderThickness = new Thickness(1),
             BorderBrush = Brush(Dark ? "#BD9584DF" : "#F9FFFFFF"), Background = Glass(color),
-            Effect = new DropShadowEffect { Color = Tint, Opacity = .34, BlurRadius = 15, ShadowDepth = 2 }
+            Effect = new DropShadowEffect { Color = Dark ? Color.FromRgb(96, 111, 255) : Tint, Opacity = .27, BlurRadius = 12, ShadowDepth = 2 }
         };
 
     public static TextBlock Label(string value, double size = 13, bool bold = false)
@@ -72,6 +73,27 @@ internal static class Ui
             AcceptsReturn = multi, TextWrapping = multi ? TextWrapping.Wrap : TextWrapping.NoWrap,
             VerticalScrollBarVisibility = multi ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled
         };
+
+    public static Grid Search(TextBox input, string placeholder)
+    {
+        var icon = Symbol("\uE721", 13);
+        icon.Margin = new Thickness(9, 0, 0, 0);
+        icon.HorizontalAlignment = HorizontalAlignment.Left;
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        icon.IsHitTestVisible = false;
+        input.Padding = new Thickness(29, 5, 8, 5);
+        var hint = Label(placeholder, 12);
+        hint.Foreground = Muted;
+        hint.Margin = new Thickness(30, 0, 0, 0);
+        hint.IsHitTestVisible = false;
+        void Update() => hint.Visibility = input.Text.Length == 0 && !input.IsKeyboardFocused
+            ? Visibility.Visible : Visibility.Collapsed;
+        input.TextChanged += (_, _) => Update();
+        input.IsKeyboardFocusedChanged += (_, _) => Update();
+        System.Windows.Automation.AutomationProperties.SetName(input, placeholder);
+        Update();
+        return new Grid { Children = { input, hint, icon } };
+    }
 
     public static Button Button(string label, Action action, string? hint = null, bool primary = false)
     {
@@ -105,6 +127,18 @@ internal static class Ui
         disabled.Setters.Add(new Setter(UIElement.OpacityProperty, .45));
         template.Triggers.Add(disabled);
         button.Template = template;
+        var scale = new ScaleTransform(1, 1);
+        button.RenderTransformOrigin = new Point(.5, .5);
+        button.RenderTransform = scale;
+        var press = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(ButtonBase.IsPressedProperty, typeof(Button));
+        void Pressed(object? sender, EventArgs _)
+        {
+            double value = button.IsPressed && UiMotion.Enabled ? .958 : 1;
+            UiMotion.To(scale, ScaleTransform.ScaleXProperty, value, 110);
+            UiMotion.To(scale, ScaleTransform.ScaleYProperty, value, 110);
+        }
+        button.Loaded += (_, _) => press.AddValueChanged(button, Pressed);
+        button.Unloaded += (_, _) => press.RemoveValueChanged(button, Pressed);
         System.Windows.Automation.AutomationProperties.SetName(button, hint ?? label);
         button.Click += (_, _) => Run(button, action);
         return button;
@@ -164,15 +198,32 @@ internal static class Ui
     public static void FileDrop(UIElement element, Func<string[], bool> files, Action<string>? text = null)
     {
         element.AllowDrop = true;
+        DropCue? cue = null;
+        AdornerLayer? layer = null;
+        void ClearCue()
+        {
+            if (cue is not null) layer?.Remove(cue);
+            cue = null;
+        }
         element.DragOver += (_, e) =>
         {
-            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) || text != null && e.Data.GetDataPresent(DataFormats.UnicodeText)
-                ? DragDropEffects.Copy : DragDropEffects.None;
+            bool accepted = e.Data.GetDataPresent(DataFormats.FileDrop) ||
+                text != null && e.Data.GetDataPresent(DataFormats.UnicodeText);
+            e.Effects = accepted ? DragDropEffects.Copy : DragDropEffects.None;
+            if (accepted && cue is null && AdornerLayer.GetAdornerLayer(element) is { } adornerLayer)
+            {
+                layer = adornerLayer;
+                cue = new DropCue(element) { IsHitTestVisible = false };
+                layer.Add(cue);
+                UiMotion.Fade(cue, 1, 140, 0);
+            }
+            else if (!accepted) ClearCue();
             e.Handled = true;
         };
+        element.DragLeave += (_, _) => ClearCue();
         element.Drop += (_, e) =>
         {
-            if (e.Handled) return;
+            ClearCue();
             try
             {
                 if (e.Data.GetData(DataFormats.FileDrop) is string[] paths && files(paths)) e.Handled = true;
@@ -197,14 +248,19 @@ internal static class Ui
             if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
             start = null;
             busy = true;
+            e.Handled = true;
+            double rest = element.Opacity;
             try
             {
                 string[] output = await files();
                 if (output.Length > 0 && Mouse.LeftButton == MouseButtonState.Pressed)
+                {
+                    if (UiMotion.Enabled) UiMotion.Fade(element, rest * .74, 105);
                     DragDrop.DoDragDrop(element, new DataObject(DataFormats.FileDrop, output), DragDropEffects.Copy);
+                }
             }
             catch (Exception error) { Error(System.Windows.Window.GetWindow(element), error); }
-            finally { busy = false; }
+            finally { busy = false; UiMotion.Fade(element, rest, 155); }
         };
     }
 
@@ -293,9 +349,14 @@ internal sealed class PanelWindow
         frame = Ui.Frame(body, color);
         frame.Margin = new Thickness(9);
         Window.Content = frame;
+        Window.ContentRendered += (_, _) => UiMotion.Enter(frame);
     }
 
-    public void Tint(string color) => frame.Background = Ui.Glass(color);
+    public void Tint(string color)
+    {
+        frame.Background = Ui.Glass(color);
+        if (Window.IsVisible && UiMotion.Enabled) UiMotion.Flash(frame, milliseconds: 175);
+    }
 
     public void PlaceNear(Window? launcher, double offset = 0)
     {

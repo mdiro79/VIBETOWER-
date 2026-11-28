@@ -44,7 +44,12 @@ internal sealed partial class App
                     OpenCollection(group.Key, i > 0 ? collections.Last(x => x.Section == group.Key) : null);
             settingsWindow?.Activate();
         });
-        body.Children.Add(Ui.Row(Ui.Label("Theme", 14, true), appearance));
+        var reduceMotion = Toggle("Reduce motion", library.Settings.ReduceMotion, value =>
+        {
+            library.Settings.ReduceMotion = value;
+            UiMotion.Reduced = value;
+        });
+        body.Children.Add(Ui.Row(Ui.Label("Theme", 14, true), appearance, reduceMotion));
 
         var location = Ui.Label(library.Settings.Folder, 12);
         var storageButtons = Ui.Row(Ui.Button("Open folder", () =>

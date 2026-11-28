@@ -16,6 +16,7 @@ internal sealed class Preferences
 {
     public string Folder { get; set; } = "";
     public bool Dark { get; set; }
+    public bool ReduceMotion { get; set; }
     public bool SystemAudio { get; set; }
     public bool Microphone { get; set; }
     public bool Cursor { get; set; } = true;

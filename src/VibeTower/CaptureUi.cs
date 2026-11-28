@@ -68,9 +68,7 @@ internal sealed partial class App
         var elapsed = Ui.Label("00:00", 16, true);
         var info = Ui.Label(current.AudioWarning ?? $"Capture quality  {current.Level}/5", 11);
         var format = Ui.Choices(Encoder.VideoFormats, "MP4");
-        var quality = new Slider { Minimum = 1, Maximum = 5, TickFrequency = 1, IsSnapToTickEnabled = true,
-            TickPlacement = System.Windows.Controls.Primitives.TickPlacement.BottomRight, Value = current.Level, Width = 72, Margin = new Thickness(5, 0, 3, 0), ToolTip = "Export quality (1–5)" };
-        System.Windows.Automation.AutomationProperties.SetName(quality, "Export quality");
+        var quality = new QualityPicker(current.Level);
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(340) };
         bool checkingQuota = false;
         long lastQuota = -5;
@@ -89,6 +87,9 @@ internal sealed partial class App
                 else await current.Resume();
                 status.Text = current.Running ? "●  Recording" : "Ⅱ  Paused";
                 pause.Content = Ui.Label(current.Running ? "Pause" : "Resume");
+                status.Foreground = Ui.Brush(current.Running ? (Ui.Dark ? "#FF92AB" : "#8C2151") : (Ui.Dark ? "#F4CA83" : "#684113"));
+                foreach (Window edge in outline)
+                    if (edge.Content is Border strip) UiMotion.Fade(strip, current.Running ? 1 : .48, 185);
             }
             catch (Exception error) { Ui.Error(controls, error); }
             finally { transitioning = false; pause.IsEnabled = stop.IsEnabled = true; }
@@ -125,6 +126,7 @@ internal sealed partial class App
         var frame = Ui.Frame(bar, radius: 14);
         frame.Margin = new Thickness(7);
         controls.Content = frame;
+        UiMotion.Enter(frame, offset: 4);
         controls.Show();
         PlaceToolbar(controls, region);
         Ui.ExcludeFromCapture(controls);
@@ -171,7 +173,9 @@ internal sealed partial class App
         window.IsHitTestVisible = false;
         window.Width = rectangle.Width;
         window.Height = rectangle.Height;
-        window.Content = new Border { Background = new LinearGradientBrush(Ui.Brush("#AB72FF").Color, Ui.Brush("#F4D4FF").Color, 45) };
+        var strip = new Border { Background = new LinearGradientBrush(Ui.Brush("#9256FF").Color, Ui.Brush("#FFEBFF").Color, 45) };
+        window.Content = strip;
+        UiMotion.Flash(strip, milliseconds: 230);
         window.Show();
         Ui.Pixels(window, rectangle);
         Ui.ExcludeFromCapture(window);
@@ -219,10 +223,7 @@ internal sealed partial class App
         window.Closed += (_, _) => isClosed = true;
         int revision = 0;
         var format = Ui.Choices(formats, currentFormat);
-        var quality = new Slider { Minimum = 1, Maximum = 5, TickFrequency = 1, IsSnapToTickEnabled = true,
-            Value = level, TickPlacement = System.Windows.Controls.Primitives.TickPlacement.BottomRight,
-            Width = 73, Margin = new Thickness(4, 0, 5, 0), ToolTip = "File quality (1–5)" };
-        System.Windows.Automation.AutomationProperties.SetName(quality, "File quality");
+        var quality = new QualityPicker(level);
         var status = Ui.Label("Preparing file…", 11);
         var stash = Ui.Button("⇩ Shelf", () => Stack(card), "Add to capture shelf");
         var save = Ui.Button("Save", () => { }, "Save a copy", true);
@@ -241,6 +242,7 @@ internal sealed partial class App
                 library.Settings.LastExportFolder = dialog.FolderName;
                 library.SaveSettings();
                 status.Text = $"Saved {Path.GetFileName(target)}";
+                if (UiMotion.Enabled) UiMotion.Flash(status);
             }
             catch (Exception error) { Ui.Error(window, error); }
             finally { pendingExports--; save.IsEnabled = prepared is not null; }
@@ -303,6 +305,7 @@ internal sealed partial class App
             Populate(visual);
             imageWindow.Closed += (_, _) => { captureWindows.Remove(imageWindow); if (!isClosed) window.Close(); };
             imageWindow.Show();
+            if (UiMotion.Enabled) UiMotion.Flash(visual, milliseconds: 180);
             Ui.Pixels(imageWindow, new PixelRect(pixels.X - 3, pixels.Y - 3, pixels.Width + 6, pixels.Height + 6));
             Ui.ExcludeFromCapture(imageWindow);
             window.Height = 115;
