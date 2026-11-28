@@ -1,6 +1,6 @@
 VibeTower invokes a separately packaged FFmpeg executable for screen recording
 and file conversion. This build of FFmpeg is distributed under the GNU GPL,
-version 2 or later. It includes x264, libvpx, libwebp and Opus.
+version 2 or later. It includes x264, libvpx, libwebp, Opus and zlib.
 
 The corresponding source, exact upstream archives, hashes, and the build script
 are in VibeTower-FFmpeg-source.tar.gz alongside the installer on GitHub Releases.

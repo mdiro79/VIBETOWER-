@@ -49,12 +49,19 @@ for library in webp opus; do
 done
 
 (
+    cd "$work/zlib"
+    make -j"$jobs" -f win32/Makefile.gcc PREFIX="$host-" libz.a
+    cp libz.a "$prefix/lib/"
+    cp zlib.h zconf.h "$prefix/include/"
+)
+
+(
     cd "$work/ffmpeg"
     PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig" ./configure \
         --enable-cross-compile --cross-prefix="$host-" --arch=x86_64 --target-os=mingw32 \
-        --cc="$host-gcc-posix" --pkg-config=pkg-config --pkg-config-flags=--static --extra-ldflags=-static \
+        --cc="$host-gcc-posix" --pkg-config=pkg-config --pkg-config-flags=--static --extra-cflags="-I$prefix/include" --extra-ldflags="-static -L$prefix/lib" \
         --disable-autodetect --disable-network --disable-doc --disable-debug --disable-programs --enable-ffmpeg \
-        --enable-gpl --enable-libx264 --enable-libvpx --enable-libwebp --enable-libopus || { tail -100 ffbuild/config.log; exit 1; }
+        --enable-zlib --enable-gpl --enable-libx264 --enable-libvpx --enable-libwebp --enable-libopus || { tail -100 ffbuild/config.log; exit 1; }
     make -j"$jobs" ffmpeg.exe
     "$host-strip" ffmpeg.exe
     cp ffmpeg.exe "$output/"
@@ -67,4 +74,5 @@ cp "$work/vpx/PATENTS" "$output/libvpx-PATENTS.txt"
 cp "$work/webp/COPYING" "$output/libwebp-LICENSE.txt"
 cp "$work/webp/PATENTS" "$output/libwebp-PATENTS.txt"
 cp "$work/opus/COPYING" "$output/opus-LICENSE.txt"
+cp "$work/zlib/LICENSE" "$output/zlib-LICENSE.txt"
 tar -czf "$source_output" -C "$work" VibeTower-FFmpeg-source
