@@ -10,7 +10,7 @@ internal static class SmokeChecks
         var workspace = Directory.CreateTempSubdirectory("vibetower-smoke-");
         try
         {
-            var wpf = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            var wpf = new App(smokeMode: true) { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             var panel = new PanelWindow("Smoke test", 350, 220, resize: true);
             panel.Contents.Children.Add(Ui.Button("Test", () => { }));
             panel.Window.Show();

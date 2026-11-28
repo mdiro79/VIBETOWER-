@@ -32,6 +32,9 @@ internal sealed partial class App : Application
     private readonly DispatcherTimer pulseTick = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly HashSet<string> notified = [];
     private Point launcherOrigin;
+    private readonly bool smokeMode;
+
+    public App(bool smokeMode = false) => this.smokeMode = smokeMode;
     private readonly Dictionary<string, Window> alarms = new();
 
     [STAThread]
@@ -57,6 +60,7 @@ internal sealed partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (smokeMode) return;
         try { library = new(); }
         catch (Exception error) { Ui.Error(null, error); Shutdown(1); return; }
         encoder = new(library);

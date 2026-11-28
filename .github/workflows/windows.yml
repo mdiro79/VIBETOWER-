@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, "codex/**"]
     tags: ["v*"]
+    paths-ignore: ["docs/**", "README.md"]
   pull_request:
   workflow_dispatch:
 
@@ -11,64 +12,24 @@ permissions:
   contents: read
 
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 20
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
       - name: Build Windows x64 application
-        shell: pwsh
-        run: |
-          dotnet publish src/VibeTower -c Release -r win-x64 --self-contained -p:DebugType=None -o artifacts/app
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Check WPF and storage
-        shell: pwsh
-        run: |
-          $app = Resolve-Path artifacts/app/VibeTower.exe
-          $env:VIBETOWER_SETTINGS_PREVIEW = Join-Path $PWD 'artifacts/docs/settings.png'
-          $test = Start-Process -FilePath $app -ArgumentList '--smoke-test' -Wait -PassThru
-          Get-Content (Join-Path $env:TEMP 'VibeTower-smoke.log')
-          if ($test.ExitCode -ne 0) { exit $test.ExitCode }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: VibeTower-settings-preview
-          path: artifacts/docs/*.png
+        run: dotnet publish src/VibeTower -c Release -r win-x64 --self-contained -p:DebugType=None -o artifacts/app
       - name: Build installer
-        id: installer
-        shell: pwsh
         run: |
-          $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS/makensis.exe'
-          if (!(Test-Path $nsis)) {
-            choco install nsis --no-progress -y
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-          $version = [xml](Get-Content src/VibeTower/VibeTower.csproj -Raw)
-          $version = $version.Project.PropertyGroup.Version
-          $target = Join-Path $PWD "artifacts/VibeTower-Setup-$version-win-x64.exe"
-          $publish = (Resolve-Path artifacts/app).Path
-          & $nsis "/DVERSION=$version" "/DPUBLISH_FILES=$publish\*" "/DOUTPUT=$target" installer/VibeTower.nsi
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $sha = (Get-FileHash -Algorithm SHA256 $target).Hash.ToLowerInvariant()
-          "$sha  $(Split-Path -Leaf $target)" | Set-Content -Encoding ascii artifacts/SHA256SUMS.txt
-          "path=$target" >> $env:GITHUB_OUTPUT
-      - name: Install and exercise screen capture on Windows
-        shell: pwsh
-        env:
-          SETUP: ${{ steps.installer.outputs.path }}
-        run: |
-          $install = Start-Process -FilePath $env:SETUP -ArgumentList '/S' -Wait -PassThru
-          if ($install.ExitCode -ne 0) { exit $install.ExitCode }
-          $installed = Join-Path $env:LOCALAPPDATA 'Programs/VibeTower/app'
-          if (!(Test-Path (Join-Path $installed 'ffmpeg.exe'))) {
-            Get-Content (Join-Path $env:TEMP 'VibeTower-media-setup.log') -ErrorAction SilentlyContinue
-            throw 'The installed media engine is missing.'
-          }
-          $test = Start-Process -FilePath (Join-Path $installed 'VibeTower.exe') -ArgumentList '--smoke-media' -Wait -PassThru
-          Get-Content (Join-Path $env:TEMP 'VibeTower-media-smoke.log')
-          if ($test.ExitCode -ne 0) { exit $test.ExitCode }
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends nsis
+          version=$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' src/VibeTower/VibeTower.csproj)
+          target="VibeTower-Setup-$version-win-x64.exe"
+          makensis "-DVERSION=$version" "-DPUBLISH_FILES=$PWD/artifacts/app/*" "-DOUTPUT=$PWD/artifacts/$target" installer/VibeTower.nsi
+          (cd artifacts && sha256sum "$target" > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
           name: VibeTower-Windows-x64
@@ -76,6 +37,42 @@ jobs:
             artifacts/VibeTower-Setup-*.exe
             artifacts/SHA256SUMS.txt
           if-no-files-found: error
+
+  windows:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VibeTower-Windows-x64
+          path: installer
+      - name: Install and verify Windows package
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem 'installer/VibeTower-Setup-*.exe' | Select-Object -First 1).FullName
+          $install = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { exit $install.ExitCode }
+          $installed = Join-Path $env:LOCALAPPDATA 'Programs/VibeTower/app'
+          if (!(Test-Path (Join-Path $installed 'ffmpeg.exe'))) {
+            Get-Content (Join-Path $env:TEMP 'VibeTower-media-setup.log') -ErrorAction SilentlyContinue
+            throw 'The installed media engine is missing.'
+          }
+      - name: Check WPF, storage and live Windows capture
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:LOCALAPPDATA 'Programs/VibeTower/app/VibeTower.exe'
+          $env:VIBETOWER_SETTINGS_PREVIEW = Join-Path $PWD 'artifacts/docs/settings.png'
+          $storage = Start-Process -FilePath $app -ArgumentList '--smoke-test' -Wait -PassThru
+          Get-Content (Join-Path $env:TEMP 'VibeTower-smoke.log')
+          if ($storage.ExitCode -ne 0) { exit $storage.ExitCode }
+          $media = Start-Process -FilePath $app -ArgumentList '--smoke-media' -Wait -PassThru
+          Get-Content (Join-Path $env:TEMP 'VibeTower-media-smoke.log')
+          if ($media.ExitCode -ne 0) { exit $media.ExitCode }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VibeTower-previews
+          path: artifacts/docs/*.png
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -92,4 +89,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" installer/* --verify-tag --title "VibeTower $GITHUB_REF_NAME" --generate-notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          setup="installer/VibeTower-Setup-$version-win-x64.exe"
+          test -f "$setup"
+          gh release create "$GITHUB_REF_NAME" "$setup" installer/SHA256SUMS.txt --verify-tag --title "VibeTower $GITHUB_REF_NAME" --generate-notes
