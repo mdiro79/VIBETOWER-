@@ -234,8 +234,9 @@ internal static class Ui
         };
     }
 
-    public static void Draggable(FrameworkElement element, Func<Task<string[]>> files)
+    public static void Draggable(FrameworkElement element, Func<Task<string[]>> files, UIElement? feedback = null)
     {
+        var visual = feedback ?? element;
         Point? start = null;
         bool busy = false;
         element.PreviewMouseLeftButtonDown += (_, e) => start = e.GetPosition(element);
@@ -249,18 +250,18 @@ internal static class Ui
             start = null;
             busy = true;
             e.Handled = true;
-            double rest = element.Opacity;
+            double rest = visual.Opacity;
             try
             {
                 string[] output = await files();
                 if (output.Length > 0 && Mouse.LeftButton == MouseButtonState.Pressed)
                 {
-                    if (UiMotion.Enabled) UiMotion.Fade(element, rest * .74, 105);
+                    if (UiMotion.Enabled) UiMotion.Fade(visual, rest * .74, 105);
                     DragDrop.DoDragDrop(element, new DataObject(DataFormats.FileDrop, output), DragDropEffects.Copy);
                 }
             }
             catch (Exception error) { Error(System.Windows.Window.GetWindow(element), error); }
-            finally { busy = false; UiMotion.Fade(element, rest, 155); }
+            finally { busy = false; UiMotion.Fade(visual, rest, 155); }
         };
     }
 

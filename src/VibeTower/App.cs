@@ -382,7 +382,7 @@ internal sealed partial class App : Application
                 UiMotion.To(cardLift, TranslateTransform.YProperty, 0, 175);
             };
             hit.MouseLeftButtonUp += (_, _) => OpenPreview(card);
-            Ui.Draggable(hit, async () => [await PrepareDrag(card)]);
+            Ui.Draggable(hit, async () => [await PrepareDrag(card)], item);
             canvas.Children.Add(item);
             canvas.Children.Add(hit);
         }
@@ -440,12 +440,37 @@ internal sealed partial class App : Application
         library = new Library(config);
         encoder = new Encoder(library);
         Ui.Dark = false;
+        UiMotion.Reduced = true;
         SetupLauncher();
         string folder = Path.GetDirectoryName(target)!;
         Directory.CreateDirectory(folder);
         ToggleRadial();
         SavePreview(radial!, Path.Combine(folder, "menu.png"));
         CloseRadial();
+        Ui.Dark = true;
+        DrawLauncher();
+        ToggleRadial();
+        SavePreview(radial!, Path.Combine(folder, "menu-dark.png"));
+        CloseRadial();
+        Ui.Dark = false;
+        DrawLauncher();
+        library.Add("Skills", new Card { Name = "Design review", Category = "UI" });
+        library.Add("Prompts", new Card { Name = "Character concept", Category = "Illustration",
+            Icon = "✎", Text = "Describe the character’s silhouette, material, and lighting." });
+        library.Add("Ideas", new Card { Name = "Floating workshop", Category = "Projects",
+            Icon = "✷", Text = "Sketch a compact workspace with a window overlooking the city." });
+        library.Add("Pulse", new Card { Name = "Review layout", DurationSeconds = 1500,
+            Due = DateTimeOffset.UtcNow.AddMinutes(18) });
+        foreach (string section in new[] { "Skills", "Prompts", "Ideas" })
+        {
+            var panel = new CollectionWindow(this, library, section);
+            panel.Show(launcher, 1, null, library.Items(section)[0]);
+            SavePreview(panel.Window, Path.Combine(folder, $"{section.ToLowerInvariant()}.png"));
+            panel.Window.Close();
+        }
+        OpenPulse();
+        SavePreview(pulseWindow!, Path.Combine(folder, "pulse.png"));
+        pulseWindow!.Close();
         OpenSettings();
         if (settingsUsage is { IsCompleted: false } reading)
         {

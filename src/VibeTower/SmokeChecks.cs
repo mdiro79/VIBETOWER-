@@ -11,6 +11,7 @@ internal static class SmokeChecks
         try
         {
             var wpf = new App(smokeMode: true) { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            CheckMotionControls();
             var panel = new PanelWindow("Smoke test", 350, 220, resize: true);
             panel.Contents.Children.Add(Ui.Button("Test", () => { }));
             panel.Window.Show();
@@ -20,7 +21,7 @@ internal static class SmokeChecks
                 wpf.RenderPreviews(Path.Combine(workspace.FullName, "preview"), preview);
             wpf.Shutdown();
             Storage(workspace.FullName).GetAwaiter().GetResult();
-            File.WriteAllText(log, "PASS: WPF window, storage recovery, file attachments, and library relocation.");
+            File.WriteAllText(log, "PASS: WPF window, quality selection, reduced motion, storage recovery, file attachments, and library relocation.");
             return 0;
         }
         catch (Exception error)
@@ -29,6 +30,23 @@ internal static class SmokeChecks
             return 1;
         }
         finally { workspace.Delete(recursive: true); }
+    }
+
+    private static void CheckMotionControls()
+    {
+        UiMotion.Reduced = true;
+        var quality = new QualityPicker(3);
+        int changes = 0;
+        quality.ValueChanged += (_, _) => changes++;
+        var button = (System.Windows.Controls.Button)quality.Children[4];
+        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Require(quality.Value == 5 && changes == 1, "Quality changes must select the requested step once.");
+        Require(System.Windows.Automation.AutomationProperties.GetItemStatus(button) == "Selected", "Selected quality must be exposed.");
+        var surface = new System.Windows.Controls.Border();
+        UiMotion.Enter(surface);
+        UiMotion.Flash(surface);
+        Require(!surface.HasAnimatedProperties && surface.Opacity == 1, "Reduced motion must settle feedback immediately.");
+        UiMotion.Reduced = false;
     }
 
     public static int RunMedia()

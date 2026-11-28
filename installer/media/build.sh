@@ -52,9 +52,9 @@ done
     cd "$work/ffmpeg"
     PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig" ./configure \
         --enable-cross-compile --cross-prefix="$host-" --arch=x86_64 --target-os=mingw32 \
-        --cc="$host-gcc-posix" --pkg-config-flags=--static --extra-ldflags=-static \
+        --cc="$host-gcc-posix" --pkg-config=pkg-config --pkg-config-flags=--static --extra-ldflags=-static \
         --disable-autodetect --disable-network --disable-doc --disable-debug --disable-programs --enable-ffmpeg \
-        --enable-gpl --enable-libx264 --enable-libvpx --enable-libwebp --enable-libopus
+        --enable-gpl --enable-libx264 --enable-libvpx --enable-libwebp --enable-libopus || { tail -100 ffbuild/config.log; exit 1; }
     make -j"$jobs" ffmpeg.exe
     "$host-strip" ffmpeg.exe
     cp ffmpeg.exe "$output/"
