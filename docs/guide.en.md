@@ -6,7 +6,7 @@ The guide includes Windows previews and illustrations from the original VibeTowe
 
 ## Launcher and themes
 
-Click the floating star to open the radial menu. Drag the launcher to move it. Press Esc or click away to dismiss the menu. The star at the center of the open menu is a placeholder. Choose **Light** or **Dark** in Settings.
+Click the floating star to open the radial menu. Drag the launcher to move it. Press Esc or click away to dismiss the menu. The star at the center of the open menu is a placeholder. Choose **Light** or **Dark** in Settings. Turn on **Reduce motion** to use instant feedback. VibeTower also respects Windows animation settings.
 
 ![The app’s radial menu, with Settings below it](images/menu.png)
 
@@ -71,9 +71,9 @@ Open **Settings** under the radial menu, from the launcher's right-click menu, o
 
 | Control | What to use it for |
 | --- | --- |
-| Theme | Select Light or Dark. |
+| Theme and motion | Select Light or Dark and optionally reduce animation. |
 | Library location | Choose an empty folder on a local drive. VibeTower copies the library, then switches to that folder. The old copy remains as a backup. |
-| New recordings | Set capture quality, mouse pointer, system audio, and microphone. Install the media engine here if setup skipped it. |
+| New recordings | Set capture quality, mouse pointer, system audio, and microphone. |
 | Storage and memory | Read the app's RAM and each section's disk use. Set limits in MiB. Zero leaves a section unlimited. |
 | Clear export cache | Remove temporary converted files. Saved originals, attachments, and copies in your chosen export folders stay available. |
 
