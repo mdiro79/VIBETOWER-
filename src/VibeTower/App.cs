@@ -40,15 +40,6 @@ internal sealed partial class App : Application
     [STAThread]
     public static int Main(string[] args)
     {
-        if (args.Contains("--install-media-engine"))
-        {
-            try { MediaSetup.Install().GetAwaiter().GetResult(); return 0; }
-            catch (Exception error)
-            {
-                File.WriteAllText(Path.Combine(Path.GetTempPath(), "VibeTower-media-setup.log"), error.ToString());
-                return 1;
-            }
-        }
         if (args.Contains("--smoke-media")) return SmokeChecks.RunMedia();
         if (args.Contains("--smoke-test")) return SmokeChecks.Run();
         using var singleton = new Mutex(true, @"Local\VibeTower.App", out bool first);

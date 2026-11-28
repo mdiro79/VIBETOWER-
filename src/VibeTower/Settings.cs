@@ -9,7 +9,6 @@ namespace VibeTower;
 internal sealed partial class App
 {
     private bool switchingStorage;
-    private bool installingEngine;
     private Task? settingsUsage;
     private readonly Dictionary<Window, Action> regenerateFiles = new();
     private bool StorageBusy => selecting || processing || recorder is not null || pendingExports > 0 || IsImporting || switchingStorage;
@@ -68,28 +67,7 @@ internal sealed partial class App
             library.Settings.RecordingLevel = int.Parse((string)quality.SelectedItem, CultureInfo.InvariantCulture);
             library.SaveSettings();
         });
-        var engine = Ui.Button("Install media engine", () => { });
-        engine.IsEnabled = !File.Exists(Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe"));
-        engine.Click += async (_, _) =>
-        {
-            if (installingEngine) return;
-            installingEngine = true;
-            engine.IsEnabled = false;
-            engine.Content = Ui.Label("Downloading FFmpeg…");
-            try
-            {
-                await MediaSetup.Install();
-                engine.Content = Ui.Label("FFmpeg installed");
-            }
-            catch (Exception error)
-            {
-                Ui.Error(panel.Window, error);
-                engine.Content = Ui.Label("Retry media engine install");
-                engine.IsEnabled = true;
-            }
-            finally { installingEngine = false; }
-        };
-        AddGroup("New recordings", Ui.Row(Ui.Label("Capture quality"), quality, cursor, audio, mic), engine);
+        AddGroup("New recordings", Ui.Row(Ui.Label("Capture quality"), quality, cursor, audio, mic));
 
         var memory = Ui.Label("", 12);
         var usages = new Dictionary<string, TextBlock>();

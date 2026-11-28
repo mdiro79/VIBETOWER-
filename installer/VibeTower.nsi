@@ -14,9 +14,8 @@ SetCompressor /SOLID lzma
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\app\VibeTower.exe"
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
-!define MUI_WELCOMEPAGE_TEXT "Install VibeTower for this Windows account. Setup can download FFmpeg from its publisher to enable video recording and additional output formats.$\r$\n$\r$\nVibeTower stores your personal library separately."
+!define MUI_WELCOMEPAGE_TEXT "Install VibeTower for this Windows account. Screen recording and format conversion are included. Setup works offline.$\r$\n$\r$\nVibeTower stores your personal library separately."
 !insertmacro MUI_PAGE_WELCOME
-!insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -58,20 +57,6 @@ Section "VibeTower" product
     WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\VibeTower" "NoModify" 1
     WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\VibeTower" "NoRepair" 1
 SectionEnd
-
-Section "Download FFmpeg media engine" media
-    IfFileExists "$INSTDIR\app\ffmpeg.exe" done
-    DetailPrint "Downloading and verifying FFmpeg from its publisher."
-    ExecWait '"$INSTDIR\app\VibeTower.exe" --install-media-engine' $0
-    StrCmp $0 0 done
-    MessageBox MB_ICONEXCLAMATION "The media engine could not be installed. Try again later from Settings." /SD IDOK
-done:
-SectionEnd
-
-!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-    !insertmacro MUI_DESCRIPTION_TEXT ${product} "Install the VibeTower launcher and tools."
-    !insertmacro MUI_DESCRIPTION_TEXT ${media} "Download FFmpeg to enable screen recording and additional file formats. Internet access is required for this component."
-!insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Function un.onInit
     System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\VibeTower.App") p .r0'
