@@ -10,6 +10,8 @@ Click the floating star to open the radial menu. Drag the launcher to move it. P
 
 ![The app’s radial menu, with Settings below it](images/menu.png)
 
+![The app’s radial menu in the dark theme](images/menu-dark.png)
+
 ![Light radial menu and floating icon design](../ui%20pics/Dreamy%20Glass%20Radial%20Menu%20UI.png)
 
 ![Dark radial menu and recording controls design](../ui%20pics/Glowing%20Radial%20Menu%20UI%20Collage.png)

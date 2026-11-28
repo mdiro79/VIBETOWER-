@@ -12,6 +12,8 @@
 
 <img alt="منوی دایره‌ای برنامه با دکمهٔ تنظیمات در پایین" src="images/menu.png">
 
+<img alt="منوی دایره‌ای برنامه در تم تاریک ویندوز" src="images/menu-dark.png">
+
 <img alt="طرح آیکون شناور و منوی دایره‌ای در تم روشن" src="../ui%20pics/Dreamy%20Glass%20Radial%20Menu%20UI.png">
 
 <img alt="طرح منوی دایره‌ای و نوار ضبط در تم تاریک" src="../ui%20pics/Glowing%20Radial%20Menu%20UI%20Collage.png">
